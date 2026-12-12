@@ -187,9 +187,6 @@ flowchart LR
 - The example measurement uses real brand names **only to demonstrate the method**. It is not an assessment of
   those brands or their products.
 
-## Roadmap (v0.2.0)
-
-
 ## Development
 
 ```bash
