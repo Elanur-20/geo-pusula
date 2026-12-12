@@ -22,6 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `olc --saglayici AD` runs one provider only. `--devam`, `--dry-run` and the budget limit work per provider.
 - Shared retry helper for 429/5xx and connection errors (`providers/yeniden_dene.py`).
 - Live smoke tests marked `canli`, skipped by default (`pytest -m canli`).
+- Citation analysis (search mode): full list of cited sites with type (brand site, competitor site, other),
+  each brand's own-site citations, and short data-based insights in the report; `kaynak_alanlari.csv` and
+  `kaynak_analizi` in `analiz.json`. In model-knowledge mode the section shows a note instead.
 
 ### Changed
 

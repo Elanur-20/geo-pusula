@@ -188,7 +188,6 @@ flowchart LR
 
 ## Roadmap (v0.2.0)
 
-- **Citation analysis** — which sites the assistants rely on in search mode, and whether yours is one of them.
 - **Question suggester** (optional) — brand-free consumer questions for a category, for you to review.
 
 ## Development

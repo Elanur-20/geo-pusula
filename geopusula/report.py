@@ -12,6 +12,7 @@ from . import __version__
 from .analyzer import Analiz, analiz_et, gecis_konumlari
 from .config import Ayarlar
 from .cost import Maliyet, hesapla
+from .kaynaklar import TUR_ADI, KaynakAnalizi
 
 ANA = "#6C3BF5"
 RAKIP = "#9AA4B2"
@@ -30,6 +31,7 @@ main { max-width:1100px; margin:0 auto; padding:28px 24px 60px }
 section { background:#fff; border-radius:14px; padding:22px 26px; margin-bottom:20px;
   box-shadow:0 2px 10px rgba(30,30,60,.05) }
 h2 { margin:0 0 14px; font-size:19px } .not { color:var(--gri); font-size:13px }
+h3 { margin:18px 0 8px; font-size:15px } ul.icgoru { margin:0 0 8px; padding-left:20px; line-height:1.6 }
 table { width:100%; border-collapse:collapse; font-size:14px }
 th,td { padding:8px 10px; border-bottom:1px solid #EEF0F4; text-align:center }
 th { background:#F3F0FF; font-weight:600 } td.soru, th:first-child, td:first-child { text-align:left }
@@ -208,6 +210,65 @@ Hücrelerin üzerine gelince güven aralığı görünür.</p>
 <p class="not">Her sağlayıcı kendi fiyatıyla (ücretli katman, ücretsiz kota düşülmeden) hesaplanmıştır.</p></section>"""
 
 
+def _alan_tablosu(satirlar) -> str:
+    return "".join(
+        f"<tr class='{'ben' if x.tur == 'marka_sitesi' else ''}'><td>{html.escape(x.alan_adi)}</td>"
+        f"<td>{html.escape(TUR_ADI[x.tur])}{' · ' + html.escape(x.marka) if x.marka else ''}</td>"
+        f"<td>{x.cevap_sayisi}</td><td>{_y(x.oran)}</td><td>{x.soru_sayisi}</td></tr>"
+        for x in satirlar
+    )
+
+
+def _kaynak_bolumu(ayarlar: Ayarlar, k: KaynakAnalizi | None, arama: bool) -> str:
+    """Kaynak analizi bölümü. Model bilgisi modunda yalnız açıklama notu gösterilir."""
+    if not arama or k is None:
+        return (
+            "<section><h2>Kaynak analizi</h2><p class='not'>Bu ölçüm model bilgisi modunda (arama kapalı) yapıldı; "
+            "asistanlar bu modda kaynak göstermez. Hangi sitelere dayandıklarını görmek için "
+            "<code>geo-pusula olc -c &lt;config&gt; --arama</code> ile ölçün.</p></section>"
+        )
+    icgoru = "".join(f"<li>{html.escape(x)}</li>" for x in k.icgoruler)
+    if not k.alanlar:
+        return f"<section><h2>Kaynak analizi</h2><ul class='icgoru'>{icgoru}</ul></section>"
+    toplam = sum(k.tur_dagilimi.values()) or 1
+    tur_satir = "".join(
+        f"<tr><td>{html.escape(TUR_ADI[t])}</td><td>{n}</td><td>{_y(n / toplam)}</td></tr>"
+        for t, n in k.tur_dagilimi.items()
+    )
+    marka_satir = "".join(
+        f"<tr class='{'ben' if m.marka == ayarlar.marka.ad else ''}'><td>{html.escape(m.marka)}</td>"
+        f"<td>{html.escape(m.alan_adi or 'tanımlı değil')}</td>"
+        + (
+            f"<td>{m.cevap_sayisi}</td><td>{_y(m.oran)}</td><td>{m.anilip_kaynak} / {m.anildigi_cevap}</td>"
+            if m.alan_adi
+            else "<td>—</td><td>—</td><td>—</td>"
+        )
+        + "</tr>"
+        for m in k.marka_kaynaklari
+    )
+    bas = "<tr><th>Alan adı</th><th>Tür</th><th>Cevap</th><th>Cevapların</th><th>Soru</th></tr>"
+    ilk, kalan = k.alanlar[:15], k.alanlar[15:]
+    tumu = (
+        f"<details><summary>Tüm siteler ({len(k.alanlar)})</summary><table>{bas}{_alan_tablosu(kalan)}</table>"
+        "</details>"
+        if kalan
+        else ""
+    )
+    return f"""<section><h2>Kaynak analizi</h2>
+<p class="not">Aramalı modda asistanların kaynak gösterdiği siteler. Bir site aynı cevapta birden çok kez
+gösterilse de bir kez sayılır. {k.kaynakli_cevap}/{k.toplam_cevap} cevapta en az bir kaynak var.</p>
+<ul class="icgoru">{icgoru}</ul>
+<div class="iki"><div><h3>Site türüne göre</h3>
+<table><tr><th>Tür</th><th>Kaynak gösterilme</th><th>Pay</th></tr>{tur_satir}</table></div>
+<div><h3>Markaların siteleri</h3>
+<table><tr><th>Marka</th><th>Alan adı</th><th>Cevap</th><th>Cevapların</th><th>Anıldığında kaynak</th></tr>
+{marka_satir}</table>
+<p class="not">"Anıldığında kaynak": markanın adının geçtiği cevaplardan kaçında kendi sitesi de kaynaktı.</p>
+</div></div>
+<h3>En çok kaynak gösterilen siteler</h3>
+<table>{bas}{_alan_tablosu(ilk)}</table>{tumu}</section>"""
+
+
 def _kunye(ayarlar: Ayarlar, a: Analiz, olcum: dict) -> list[tuple[str, str]]:
     """Kim, ne zaman, neyle ölçtü: rapor ve JSON için ortak künye."""
     return [
@@ -235,6 +296,7 @@ def json_yaz(
     olcum: dict,
     klasor: Path,
     parcalar: list[SaglayiciParcasi] | None = None,
+    kaynak: KaynakAnalizi | None = None,
 ) -> Path:
     """Tüm metrikleri ve güven aralıklarını analiz.json olarak yazar (trend ve başka araçlar için)."""
     veri = {
@@ -268,6 +330,7 @@ def json_yaz(
             "ort_sure_ms": a.ort_sure_ms,
         },
         "maliyet_usd": asdict(m),
+        "kaynak_analizi": asdict(kaynak) if kaynak and olcum.get("arama") else None,
         "saglayicilar": [
             {
                 "ad": p.ad,
@@ -291,6 +354,7 @@ def html_rapor(
     olcum: dict,
     yol: Path,
     parcalar: list[SaglayiciParcasi] | None = None,
+    kaynak: KaynakAnalizi | None = None,
 ) -> None:
     ana = ayarlar.marka.ad
     sirali = sorted(a.markalar, key=lambda x: x.gorunurluk, reverse=True)
@@ -312,10 +376,6 @@ def html_rapor(
         )
         + "</tr>"
         for s, d in a.soru_matrisi.items()
-    )
-    kaynak_satir = (
-        "".join(f"<tr><td>{html.escape(d)}</td><td>{n}</td></tr>" for d, n in a.kaynak_alanlari)
-        or "<tr><td colspan=2>Arama kapalı olduğu için kaynak bilgisi yok.</td></tr>"
     )
 
     def _sira(x) -> str:
@@ -399,9 +459,7 @@ def html_rapor(
 <section><h2>Soru bazında görünürlük</h2>
 <p class="not">Her hücre, o soruya verilen cevapların yüzde kaçında markanın geçtiğini gösterir.</p>
 <table><tr><th>Soru</th>{matris_bas}</tr>{matris_satir}</table></section>
-<div class="iki">
-<section><h2>En çok kaynak gösterilen siteler</h2>
-<table><tr><th>Alan adı</th><th>Cevap sayısı</th></tr>{kaynak_satir}</table></section>
+{_kaynak_bolumu(ayarlar, kaynak, bool(olcum["arama"]))}
 <section><h2>Maliyet ve kullanım</h2><table>
 <tr><td>Girdi / çıktı token</td><td>{_sayi(a.girdi_token)} / {_sayi(a.cikti_token)}</td></tr>
 <tr><td>{arama_adi} sorgusu (faturalı)</td><td>{a.arama_sorgusu}</td></tr>
@@ -413,7 +471,6 @@ def html_rapor(
 <td>{_sayi(m.ucretsiz_aramayla_usd, 4)} $</td></tr>
 </table><p class="not">Ücretsiz katmanda (arama kapalı) token ücreti alınmaz;
 tablo ücretli katman fiyatlarıyla hesaplanmıştır.</p></section>
-</div>
 <section><h2>Örnek cevaplar</h2>
 <p class='not'>Her sorunun ilk cevabı. Tamamı olcumler.db dosyasındadır.
 Marka adları vurgulanmıştır; <mark class="ben">{html.escape(ana)}</mark> ayrı renktedir.</p>{ornek}</section>
@@ -433,7 +490,12 @@ sonuçlarına dayanır.</li>
     yol.write_text(sayfa, encoding="utf-8")
 
 
-def csv_yaz(a: Analiz, klasor: Path, parcalar: list[SaglayiciParcasi] | None = None) -> None:
+def csv_yaz(
+    a: Analiz,
+    klasor: Path,
+    parcalar: list[SaglayiciParcasi] | None = None,
+    kaynak: KaynakAnalizi | None = None,
+) -> None:
     with open(klasor / "marka_ozeti.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(
@@ -479,3 +541,9 @@ def csv_yaz(a: Analiz, klasor: Path, parcalar: list[SaglayiciParcasi] | None = N
                         [p.ad, p.model, x.ad, f"{x.gorunurluk:.4f}", f"{x.gorunurluk_alt:.4f}"]
                         + [f"{x.gorunurluk_ust:.4f}", f"{p.maliyet.toplam_usd:.6f}"]
                     )
+    if kaynak and kaynak.alanlar:
+        with open(klasor / "kaynak_alanlari.csv", "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=";")
+            w.writerow(["alan_adi", "tur", "marka", "cevap_sayisi", "oran", "soru_sayisi"])
+            for x in kaynak.alanlar:
+                w.writerow([x.alan_adi, x.tur, x.marka or "", x.cevap_sayisi, f"{x.oran:.4f}", x.soru_sayisi])

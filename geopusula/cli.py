@@ -25,6 +25,7 @@ from . import __version__
 from .analyzer import analiz_et, normallestir
 from .config import Ayarlar, SaglayiciAyari, YapilandirmaHatasi, config_ozeti, varsayilan_saglayici, yukle
 from .cost import Tahmin, hesapla, tahmin_et, tahminleri_topla, tek_cevap_maliyeti, topla
+from .kaynaklar import kaynak_analizi
 from .providers import SAGLAYICI_ADLARI, olustur
 from .report import csv_yaz, html_rapor, json_yaz, saglayici_parcalari
 from .sablon import sablon_yaz
@@ -269,9 +270,10 @@ def _rapor(ayarlar: Ayarlar, demo: bool, ac: bool, olcum_id: int | None = None) 
     m = topla([p.maliyet for p in parcalar], a.toplam_cevap) if parcalar else hesapla(a, ayarlar.fiyat)
     yol = klasor / "rapor.html"
     olcum["beklenen"] = len(_tum_isler(ayarlar))
-    html_rapor(ayarlar, a, m, olcum, yol, parcalar=parcalar)
-    csv_yaz(a, klasor, parcalar=parcalar)
-    json_yaz(ayarlar, a, m, olcum, klasor, parcalar=parcalar)
+    kaynak = kaynak_analizi(ayarlar, kayitlar) if olcum["arama"] else None
+    html_rapor(ayarlar, a, m, olcum, yol, parcalar=parcalar, kaynak=kaynak)
+    csv_yaz(a, klasor, parcalar=parcalar, kaynak=kaynak)
+    json_yaz(ayarlar, a, m, olcum, klasor, parcalar=parcalar, kaynak=kaynak)
     benim = next(x for x in a.markalar if x.ad == ayarlar.marka.ad)
     print(f"\n✓ Rapor: {yol}")
     if olcum.get("durum", "tamam") != "tamam":
