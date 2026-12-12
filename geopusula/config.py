@@ -40,11 +40,19 @@ class Ayarlar:
     arama: bool = False
     bekleme_saniye: float = 4.0
     fiyat: Fiyat = field(default_factory=Fiyat)
+    # --dry-run tahmini için (önceki ölçüm yoksa). İlk gerçek ölçüm: 1.647/30 ≈ 55 girdi, 8.733/30 ≈ 291 çıktı.
+    tahmini_girdi_token: float = 55
+    tahmini_cikti_token: float = 300
+    tahmini_arama: float = 1.0  # aramalı modda sorgu başına
+    max_maliyet_usd: float | None = None
     uyarilar: list[str] = field(default_factory=list, repr=False, compare=False)
 
     @property
     def tum_markalar(self) -> list[Marka]:
         return [self.marka, *self.rakipler]
+
+
+_TAHMIN_VARSAYILAN = {"tahmini_girdi_token": 55.0, "tahmini_cikti_token": 300.0, "tahmini_arama": 1.0}
 
 
 class YapilandirmaHatasi(ValueError):
@@ -143,13 +151,22 @@ def yukle(yol: str | Path) -> Ayarlar:
     if tekrar < 1:
         raise YapilandirmaHatasi("tekrar", f"en az 1 olmalı, {tekrar} geldi.", yol)
     bekleme = _sayi(veri, "bekleme_saniye", float, 4.0, yol)
+    tahminler = {k: _sayi(veri, k, float, v, yol) for k, v in _TAHMIN_VARSAYILAN.items()}
+    for k, v in tahminler.items():
+        if v < 0:
+            raise YapilandirmaHatasi(k, f"negatif olamaz, {v} geldi.", yol)
+    max_maliyet = None if veri.get("max_maliyet_usd") is None else _sayi(veri, "max_maliyet_usd", float, None, yol)
+    if max_maliyet is not None and max_maliyet <= 0:
+        raise YapilandirmaHatasi("max_maliyet_usd", f"0'dan büyük olmalı, {max_maliyet} geldi.", yol)
 
     fiyat_veri = veri.get("fiyat") or {}
     gecerli = set(Fiyat.__dataclass_fields__)
     if not isinstance(fiyat_veri, dict) or set(fiyat_veri) - gecerli:
         bilinmeyen = ", ".join(sorted(set(fiyat_veri) - gecerli)) if isinstance(fiyat_veri, dict) else str(fiyat_veri)
         raise YapilandirmaHatasi("fiyat", f"bilinmeyen alan: {bilinmeyen}. Geçerli alanlar: {', '.join(gecerli)}.", yol)
-    fiyat = Fiyat(**{k: _sayi(fiyat_veri, k, float, None, yol) for k in fiyat_veri})
+    fiyat = Fiyat(
+        **{k: _sayi(fiyat_veri, k, int if k == "aylik_ucretsiz_arama" else float, None, yol) for k in fiyat_veri}
+    )
 
     marka = _marka(veri["marka"], "marka", yol)
     rakipler = [_marka(r, f"rakipler[{i}]", yol) for i, r in enumerate(rakip_veri)]
@@ -165,6 +182,8 @@ def yukle(yol: str | Path) -> Ayarlar:
         arama=bool(veri.get("arama", False)),
         bekleme_saniye=bekleme,
         fiyat=fiyat,
+        max_maliyet_usd=max_maliyet,
+        **tahminler,
     )
     ayarlar.uyarilar = soru_uyarilari(sorular, ayarlar.tum_markalar)
     return ayarlar

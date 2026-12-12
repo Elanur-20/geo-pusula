@@ -6,7 +6,8 @@ from pathlib import Path
 
 SABLON = """\
 # GEO Pusula yapılandırması
-# Bu dosyayı düzenleyin, sonra ölçün:
+# Bu dosyayı düzenleyin, önce tahmini maliyeti görün, sonra ölçün:
+#   geo-pusula olc -c {dosya_adi} --dry-run
 #   geo-pusula olc -c {dosya_adi}
 # Belgeler: https://github.com/Elanur-20/geo-pusula
 
@@ -37,6 +38,12 @@ model: gemini-3.1-flash-lite   # Kullanılacak Gemini modeli
 tekrar: 3                      # Her soru kaç kez sorulsun (en az 1). Cevaplar değişken olduğu için 3+ önerilir.
 arama: false                   # true: Google aramalı cevap (daha gerçekçi, ama faturalandırma gerekir)
 bekleme_saniye: 4              # İstekler arası bekleme; ücretsiz katmanın hız sınırı için
+
+# Bütçe ve tahmin (isteğe bağlı)
+# max_maliyet_usd: 0.50        # Bu tutara (USD) gelince ölçüm düzgünce durur; --max-maliyet bunu ezer
+tahmini_girdi_token: 55        # --dry-run tahmini: sorgu başı girdi token'ı (önceki ölçüm varsa o kullanılır)
+tahmini_cikti_token: 300       # --dry-run tahmini: sorgu başı çıktı token'ı
+tahmini_arama: 1.0             # --dry-run tahmini: aramalı modda sorgu başı arama sayısı
 
 # Maliyet hesabı için birim fiyatlar (USD). Fiyatlar değişebilir; güncel değerleri
 # Gemini API fiyat sayfasından kontrol edip buraya yazın.

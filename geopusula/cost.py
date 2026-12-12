@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from .analyzer import Analiz
 from .config import Fiyat
+from .providers.base import Cevap
 
 
 @dataclass
@@ -28,4 +29,58 @@ def hesapla(a: Analiz, f: Fiyat) -> Maliyet:
         toplam_usd=toplam,
         sorgu_basi_usd=toplam / a.toplam_cevap if a.toplam_cevap else 0.0,
         ucretsiz_aramayla_usd=token + ucretli_arama,
+    )
+
+
+def tek_cevap_maliyeti(c: Cevap, f: Fiyat) -> float:
+    """Tek bir cevabın ücretli katman fiyatıyla maliyeti (ücretsiz kota düşülmeden; bütçe için temkinli)."""
+    return (
+        c.girdi_token / 1e6 * f.girdi_1m_token
+        + c.cikti_token / 1e6 * f.cikti_1m_token
+        + len(c.arama_sorgulari) / 1000 * f.arama_1000_sorgu
+    )
+
+
+@dataclass
+class Tahmin:
+    sorgu_sayisi: int
+    girdi_token: int
+    cikti_token: int
+    arama_sayisi: float
+    token_usd: float
+    arama_usd: float
+    toplam_usd: float  # ücretli katman fiyatıyla, kota düşülmeden
+    ucretsiz_kotayla_usd: float  # aylık ücretsiz arama kotası düşülünce
+    kaynak: str  # tahminin dayanağı: "önceki ölçüm #3" ya da "yapılandırmadaki varsayılan"
+
+    @property
+    def sorgu_basi_usd(self) -> float:
+        return self.toplam_usd / self.sorgu_sayisi if self.sorgu_sayisi else 0.0
+
+
+def tahmin_et(
+    sorgu_sayisi: int,
+    girdi_basi: float,
+    cikti_basi: float,
+    arama_basi: float,
+    f: Fiyat,
+    kaynak: str,
+) -> Tahmin:
+    """Ölçüm yapılmadan önce tahmini token, arama ve maliyet."""
+    girdi = round(girdi_basi * sorgu_sayisi)
+    cikti = round(cikti_basi * sorgu_sayisi)
+    arama = arama_basi * sorgu_sayisi
+    token_usd = girdi / 1e6 * f.girdi_1m_token + cikti / 1e6 * f.cikti_1m_token
+    arama_usd = arama / 1000 * f.arama_1000_sorgu
+    ucretli_arama = max(0.0, arama - f.aylik_ucretsiz_arama) / 1000 * f.arama_1000_sorgu
+    return Tahmin(
+        sorgu_sayisi=sorgu_sayisi,
+        girdi_token=girdi,
+        cikti_token=cikti,
+        arama_sayisi=arama,
+        token_usd=token_usd,
+        arama_usd=arama_usd,
+        toplam_usd=token_usd + arama_usd,
+        ucretsiz_kotayla_usd=token_usd + ucretli_arama,
+        kaynak=kaynak,
     )

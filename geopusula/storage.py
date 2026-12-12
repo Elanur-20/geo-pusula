@@ -34,19 +34,63 @@ CREATE TABLE IF NOT EXISTS cevap (
 """
 
 
+# Geriye uyumlu migrasyon: eski veritabanlarında olmayan sütunlar (tablo, sütun, tanım).
+# Eski ölçümler 'tamam' sayılır.
+EK_SUTUNLAR = [
+    ("olcum", "durum", "TEXT DEFAULT 'tamam'"),  # suruyor | yarim | tamam
+]
+
+OLCUM_ALANLARI = ["id", "baslangic", "saglayici", "model", "arama", "demo", "durum"]
+
+
 class Depo:
     def __init__(self, yol: str | Path):
         Path(yol).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(yol)
         self.db.executescript(SEMA)
+        self._migrasyon()
+
+    def _migrasyon(self) -> None:
+        for tablo, sutun, tanim in EK_SUTUNLAR:
+            mevcut = {r[1] for r in self.db.execute(f"PRAGMA table_info({tablo})")}
+            if sutun not in mevcut:
+                self.db.execute(f"ALTER TABLE {tablo} ADD COLUMN {sutun} {tanim}")
+        self.db.commit()
 
     def olcum_baslat(self, saglayici: str, model: str, arama: bool, demo: bool) -> int:
         cur = self.db.execute(
-            "INSERT INTO olcum (baslangic, saglayici, model, arama, demo) VALUES (?,?,?,?,?)",
-            (datetime.now().isoformat(timespec="seconds"), saglayici, model, int(arama), int(demo)),
+            "INSERT INTO olcum (baslangic, saglayici, model, arama, demo, durum) VALUES (?,?,?,?,?,?)",
+            (datetime.now().isoformat(timespec="seconds"), saglayici, model, int(arama), int(demo), "suruyor"),
         )
         self.db.commit()
         return cur.lastrowid
+
+    def durum_yaz(self, olcum_id: int, durum: str) -> None:
+        if durum not in ("suruyor", "yarim", "tamam"):
+            raise ValueError(f"Geçersiz durum: {durum}")
+        self.db.execute("UPDATE olcum SET durum=? WHERE id=?", (durum, olcum_id))
+        self.db.commit()
+
+    def ortalama_kullanim(self, model: str, arama: bool) -> tuple[int, float, float, float] | None:
+        """Aynı model ve modla yapılmış son gerçek (demo olmayan) ölçümün sorgu başı ortalamaları.
+
+        Döner: (olcum_id, girdi_token, cikti_token, arama_sayisi) ya da None.
+        """
+        row = self.db.execute(
+            "SELECT o.id FROM olcum o WHERE o.model=? AND o.arama=? AND o.demo=0"
+            " AND EXISTS (SELECT 1 FROM cevap c WHERE c.olcum_id=o.id) ORDER BY o.id DESC LIMIT 1",
+            (model, int(arama)),
+        ).fetchone()
+        if not row:
+            return None
+        oid = row[0]
+        gt, ct, n = self.db.execute(
+            "SELECT AVG(girdi_token), AVG(cikti_token), COUNT(*) FROM cevap WHERE olcum_id=?", (oid,)
+        ).fetchone()
+        aramalar = [
+            len(json.loads(r[0])) for r in self.db.execute("SELECT sorgular FROM cevap WHERE olcum_id=?", (oid,))
+        ]
+        return oid, float(gt), float(ct), sum(aramalar) / n
 
     def cevap_ekle(self, olcum_id: int, soru: str, tekrar_no: int, c: Cevap) -> None:
         self.db.execute(
@@ -69,12 +113,10 @@ class Depo:
         self.db.commit()
 
     def son_olcum(self) -> dict | None:
-        row = self.db.execute(
-            "SELECT id, baslangic, saglayici, model, arama, demo FROM olcum ORDER BY id DESC LIMIT 1"
-        ).fetchone()
+        row = self.db.execute(f"SELECT {', '.join(OLCUM_ALANLARI)} FROM olcum ORDER BY id DESC LIMIT 1").fetchone()
         if not row:
             return None
-        return dict(zip(["id", "baslangic", "saglayici", "model", "arama", "demo"], row, strict=True))
+        return dict(zip(OLCUM_ALANLARI, row, strict=True))
 
     def cevaplar(self, olcum_id: int) -> list[dict]:
         rows = self.db.execute(
