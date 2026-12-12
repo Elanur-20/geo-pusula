@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Added
 
 - `geo-pusula trend -c config`: visibility over time across completed runs with the same question set.
@@ -70,5 +72,6 @@ First public release.
 
 - Removed a real API key that was present in `.env.example`.
 
-[Unreleased]: https://github.com/Elanur-20/geo-pusula/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Elanur-20/geo-pusula/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Elanur-20/geo-pusula/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Elanur-20/geo-pusula/releases/tag/v0.1.0
