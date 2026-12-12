@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+First public release.
+
+### Added
+
+- `geo-pusula` command (`pip install`), `--version`; `python -m geopusula` keeps working.
+- `geo-pusula init [file] [--zorla]`: annotated config template.
+- `geo-pusula demo` works without `-c`, using the example config bundled in the package.
+- 95% Wilson confidence intervals for visibility (and first mention): in the summary card, as error bars,
+  as a table column, in CSV (`gorunurluk_alt`, `gorunurluk_ust`) and in JSON.
+- `olc --dry-run`: query count, estimated tokens, searches and cost without calling the API.
+- `olc --max-maliyet USD` / `max_maliyet_usd`: budget limit that stops cleanly and keeps the answers.
+- Confirmation prompt when the estimated cost is above $1; `--evet` skips it.
+- `olc --devam`: resume an interrupted run (Ctrl+C, API error, budget limit) without repeating answers.
+- Brand matching options: `haric_tut` (phrases to ignore) and `buyuk_harf_duyarli` (uppercase-only matches).
+- Report: measurement imprint (provider, model, mode, date, questions × repeats, version), highlighted brand
+  mentions in sample answers, warning for incomplete runs, print-friendly styles.
+- `analiz.json` export with all metrics and confidence intervals.
+- Config validation with clear messages (field name and what was expected) and a warning when a question
+  contains a brand name.
+- CI on Python 3.10–3.13 (Ubuntu) and 3.12 (Windows) with ruff and coverage.
+
+### Changed
+
+- Packaging moved to `pyproject.toml`; `requirements.txt` is kept for reference.
+- Outputs are written to `./cikti/` in the working directory instead of next to the package.
+- `.env` is looked up in the working directory first, then the repository root; existing environment
+  variables are never overwritten.
+- At least one competitor is now required in the config.
+- SQLite schema gained `durum`, `proje`, `config_ozet` and `surum` columns; older databases are migrated
+  automatically and their runs count as complete.
+
+### Security
+
+- Removed a real API key that was present in `.env.example`.
+
+[Unreleased]: https://github.com/Elanur-20/geo-pusula/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Elanur-20/geo-pusula/releases/tag/v0.1.0
