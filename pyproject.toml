@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geo-pusula"
+dynamic = ["version"]
+description = "Measure brand visibility in AI assistant answers (GEO) — Türkçe soru desteğiyle"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Elanur Ayşe Büyükgöz" }]
+dependencies = ["google-genai>=1.0", "PyYAML>=6.0"]
+keywords = ["geo", "generative engine optimization", "ai visibility", "llm", "brand monitoring"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Environment :: Console",
+  "Natural Language :: Turkish",
+  "Natural Language :: English",
+]
+
+[project.optional-dependencies]
+openai = ["openai>=1.0"]          # Faz 4
+anthropic = ["anthropic>=0.40"]   # Faz 4
+dev = ["pytest>=8", "pytest-cov", "ruff>=0.5"]
+
+[project.scripts]
+geo-pusula = "geopusula.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Elanur-20/geo-pusula"
+
+[tool.setuptools.dynamic]
+version = { attr = "geopusula.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["geopusula*"]
+
+[tool.setuptools.package-data]
+geopusula = ["ornekler/*.yaml"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
