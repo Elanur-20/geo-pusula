@@ -29,12 +29,13 @@ class GeminiSaglayici(Saglayici):
             from google import genai
             from google.genai import types
         except ImportError as e:  # pragma: no cover
-            raise SystemExit("google-genai paketi yüklü değil: pip install -r requirements.txt") from e
+            raise SystemExit("google-genai paketi yüklü değil: pip install google-genai") from e
 
         anahtar = api_anahtari or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
         if not anahtar:
             raise SystemExit(
-                "GEMINI_API_KEY bulunamadı. .env dosyasına ekleyin ya da ortam değişkeni olarak tanımlayın.\n"
+                "GEMINI_API_KEY bulunamadı. Çalıştığınız klasördeki .env dosyasına ekleyin "
+                "ya da ortam değişkeni tanımlayın.\n"
                 "Anahtar almak için: https://aistudio.google.com/apikey"
             )
         self._types = types

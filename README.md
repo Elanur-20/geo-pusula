@@ -1,181 +1,243 @@
 # 🧭 GEO Pusula
 
-![testler](https://github.com/Elanur-20/geo-pusula/actions/workflows/test.yml/badge.svg)
+[![tests](https://github.com/Elanur-20/geo-pusula/actions/workflows/test.yml/badge.svg)](https://github.com/Elanur-20/geo-pusula/actions/workflows/test.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 
-**Yapay zekâ cevaplarında marka görünürlüğü ölçer.**
-Bir markanın ChatGPT, Gemini gibi yapay zekâ asistanlarının cevaplarında ne kadar sık, hangi sırada ve hangi rakiplerle birlikte anıldığını ölçer; sonucu tek dosyalık, görsel bir HTML rapora dönüştürür.
+**GEO Pusula measures how often brands appear in AI assistant answers — with first-class support for Turkish prompts.**
 
-> *Measures how often a brand is mentioned in AI assistant answers (Generative Engine Optimization). Turkish-first CLI built on the Gemini API.*
+It asks an AI assistant the questions your customers ask, repeats each one several times, and turns the answers
+into a single-file HTML report: which brands get mentioned, in what order, how often, and how sure we can be.
 
-![Demo rapor](docs/demo-rapor.png)
-<sub>Ekran görüntüsü **demo modunda sahte verilerle** üretilmiştir; gerçek ölçüm sonucu değildir.</sub>
+> 🇹🇷 Türkçe özet için: [Türkçe](#türkçe)
 
 ---
 
-## Neden?
+## Why?
 
-Tüketiciler ürün araştırırken giderek daha çok yapay zekâya soru soruyor. "Uygun fiyatlı spor ayakkabı markaları hangileri?" sorusunun cevabında adı geçmeyen marka, kullanıcının kısa listesine giremiyor. Bu alana **GEO (Generative Engine Optimization)** deniyor ([Aggarwal vd., KDD 2024](https://arxiv.org/abs/2311.09735)).
+People increasingly research products by asking AI assistants instead of search engines. A brand that does not
+appear in the answer to *"Which affordable running shoe brands should I look at?"* never makes the shortlist.
+Optimising for this is called **GEO — Generative Engine Optimization**
+([Aggarwal et al., KDD 2024](https://arxiv.org/abs/2311.09735)), but most brands cannot even measure where they stand.
+AI answers are probabilistic, so a single question proves nothing: visibility has to be measured as a **rate over
+many questions asked repeatedly**, with an honest margin of error. GEO Pusula automates exactly that.
 
-Yapay zekâ cevapları her seferinde değişebildiği için görünürlük tek bir soruyla değil, **çok sayıda sorunun tekrar tekrar sorulmasıyla, oran olarak** ölçülmelidir. GEO Pusula bunu otomatikleştirir.
+## Example result
 
-## Özellikler
+A real measurement, not demo data: **10 December 2026, model `gemini-3.1-flash-lite`, model-knowledge mode
+(search off), 10 questions × 3 repeats = 30 answers.** Brand: Lescon; competitors: Kinetix, Nike, Adidas, Skechers, Hummel.
 
-- 🇹🇷 **Türkçe sorularla ölçüm** ve Türkçe karakterlere duyarlı marka eşleştirme (`NIKE = Nike = nıke`, `Nike'ın` eşleşir)
-- 🔁 Her soruyu **birden çok kez** sorup oran hesaplama
-- 📊 **Metrikler:** görünürlük oranı, ortalama sıra, ilk sırada anılma, ses payı, soru bazında ısı haritası
-- 🔎 **İki mod:** model bilgisi (ücretsiz) veya Google aramalı cevap (kaynak siteleri de raporlar)
-- 💰 **Gerçek maliyet hesabı:** kullanılan token ve arama sayısından sorgu başı maliyet
-- 🗄️ Tüm cevaplar **SQLite** veritabanında saklanır; rapor istenildiği zaman yeniden üretilir
-- 🧪 API anahtarı olmadan denemek için **demo modu**, birim ve uçtan uca testler
+![Summary of the real measurement](docs/gercek-olcum-ozet.png)
+<sub>Summary cards and visibility chart. Lines show 95% confidence intervals.</sub>
 
-## Kurulum (Windows)
+![Question × brand heat map](docs/gercek-olcum-isi-haritasi.png)
+<sub>Share of answers to each question that mention each brand.</sub>
 
-Python 3.10 veya üstü gerekir.
+What it found:
 
-```powershell
-git clone https://github.com/Elanur-20/geo-pusula.git
-cd geo-pusula
-py -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
+- **Lescon appears in 13.3% of answers (95% CI 5.3–29.7%)**, the lowest of the six brands; Adidas and Skechers reach 53.3%.
+- Lescon is mentioned in only **2 of 10 questions**: always when asked about *domestic* (Turkish) brands, and in a third
+  of the answers to one general question. In the other 8 questions it never appears.
+- When Lescon *is* mentioned, it comes **first** (average rank 1.0) — the problem is being remembered, not being ranked.
 
-<details><summary>macOS / Linux</summary>
+The whole run cost **$0.0135** at paid-tier prices ($0.00045 per query) and ran for free on the free tier.
+
+## Quick start
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-```
-</details>
-
-## 1. Önce demo ile dene (API anahtarı gerekmez)
-
-```powershell
-python -m geopusula demo --ac
+pip install git+https://github.com/Elanur-20/geo-pusula
+geo-pusula demo --ac          # try it without an API key (fake data, clearly labelled)
+geo-pusula init markam.yaml   # create your own annotated config
 ```
 
-Sahte cevaplarla bir ölçüm yapar ve raporu tarayıcıda açar. Rapor `cikti/spor-ayakkabi-ornegi-demo/rapor.html` içindedir. **Demo sonuçları gerçek değildir.**
+Then get a key and measure:
 
-## 2. Gemini API anahtarı al
+1. Open [Google AI Studio → API keys](https://aistudio.google.com/apikey) and create a key.
+2. Put it in a `.env` file in your working folder: `GEMINI_API_KEY=...` (or set the environment variable).
+3. See what it will cost, then run it:
 
-1. [Google AI Studio → API Keys](https://aistudio.google.com/apikey) sayfasına Google hesabınla gir.
-2. **Create API key** ile anahtar oluştur.
-3. Proje klasöründe `.env.example` dosyasını `.env` adıyla kopyala ve anahtarı yapıştır:
-
-```
-GEMINI_API_KEY=buraya_anahtarin
-```
-
-`.env` dosyası `.gitignore` içindedir; GitHub'a gönderilmez.
-
-## 3. Gerçek ölçüm yap
-
-```powershell
-python -m geopusula olc -c config/ornek_spor_ayakkabi.yaml --ac
+```bash
+geo-pusula olc -c markam.yaml --dry-run   # no API calls: query count, tokens, estimated cost
+geo-pusula olc -c markam.yaml --ac        # real measurement, opens the report when done
 ```
 
-10 soru × 3 tekrar = 30 sorgu yapılır, sonra rapor açılır. Kısa bir deneme için:
+Output goes to `./cikti/<project-name>/`: `rapor.html`, `marka_ozeti.csv`, `soru_matrisi.csv`, `analiz.json`
+and `olcumler.db` (every raw answer, SQLite).
 
-```powershell
-python -m geopusula olc -c config/ornek_spor_ayakkabi.yaml --tekrar 1
-```
+## Metrics
 
-### Google aramalı mod
-
-```powershell
-python -m geopusula olc -c config/ornek_spor_ayakkabi.yaml --arama --ac
-```
-
-Cevaplar güncel Google sonuçlarına dayanır ve hangi sitelerin kaynak gösterildiği raporlanır. Bu özellik **ücretsiz katmanda yoktur**; Google Cloud projesinde faturalandırmanın açık olması gerekir. Ücretli katmanda ayda 5.000 arama ücretsizdir, sonrası 1.000 arama için 14 $'dır ([Gemini API fiyatları](https://ai.google.dev/gemini-api/docs/pricing)).
-
-## Kendi ölçümünü tanımla
-
-`config/ornek_spor_ayakkabi.yaml` dosyasını kopyala ve düzenle:
-
-```yaml
-proje: Benim Markam
-marka:
-  ad: Markam
-  takma_adlar: [Markam Store]
-  alan_adi: markam.com
-rakipler:
-  - ad: Rakip A
-  - ad: Rakip B
-sorular:
-  - İstanbul'da uygun fiyatlı ... markaları hangileri?
-model: gemini-3.1-flash-lite
-tekrar: 3
-arama: false
-bekleme_saniye: 4
-```
-
-**İpucu:** Soruların içinde marka adı geçmesin. "Markam iyi mi?" yerine "... için hangi markayı önerirsin?" gibi kategori soruları sor; aksi hâlde görünürlük yapay olarak yükselir.
-
-## Metrikler
-
-| Metrik | Tanım |
+| Metric | Meaning |
 |---|---|
-| Görünürlük | Markanın en az bir kez anıldığı cevapların oranı |
-| Ortalama sıra | Anıldığı cevaplarda kaçıncı marka olarak anıldığı (1 = ilk) |
-| İlk sırada anılma | Cevapta ilk sayılan marka olma oranı |
-| Ses payı | Tüm marka anılmaları içindeki payı |
-| Sitesi kaynak gösterildi | Aramalı modda markanın sitesinin kaynak olarak gösterildiği cevap sayısı |
+| **Visibility** (görünürlük) | Share of answers that mention the brand at least once. |
+| **95% confidence interval** | Wilson score interval for visibility; shows how much the rate could move with a different sample. |
+| **Average rank** (ortalama sıra) | When mentioned, the brand's position among brands in the answer (1 = first). |
+| **First mention** (ilk sırada) | Share of answers in which the brand is the first brand named. |
+| **Share of voice** (ses payı) | The brand's share of all brand mentions. |
+| **Cited as source** (kaynak gösterilme) | Search mode only: answers that cite the brand's own website. |
 
-## Çıktılar
+Brand matching understands Turkish: `NIKE = Nike = nıke`, `Nike'ın` matches, `Nikeler` does not. Each brand can have
+aliases (`takma_adlar`), phrases to ignore (`haric_tut`, e.g. "puma hayvanı") and an uppercase-only option
+(`buyuk_harf_duyarli`) for brands that are also ordinary words.
 
-`cikti/<proje-adı>/` klasöründe:
+## Modes and cost
 
-- `rapor.html` — görsel rapor (internet bağlantısı gerektirmez)
-- `marka_ozeti.csv`, `soru_matrisi.csv` — Excel'de açılabilir tablolar
-- `olcumler.db` — tüm ham cevaplar (SQLite)
+- **Model-knowledge mode** (`arama: false`, default): answers come from the model's training data. Works on the
+  Gemini free tier.
+- **Search mode** (`arama: true` or `--arama`): answers are grounded in live Google results and the report lists the
+  cited sites. Closer to what real users see, but needs billing enabled. Google currently lists
+  5,000 free searches per month, then $14 per 1,000.
 
-Son ölçümden raporu yeniden üretmek için:
+Example: the first real measurement (30 queries, search off) used 1,647 input and 8,733 output tokens —
+**$0.0135** at paid-tier prices.
+
+Keep costs under control:
+
+- `--dry-run` estimates query count, tokens, searches and cost **without calling the API**. It uses the average of your
+  last real measurement with the same model and mode, or the defaults in the config.
+- `--max-maliyet 0.50` (or `max_maliyet_usd` in the config) stops cleanly before the budget would be exceeded,
+  keeps the answers collected so far and marks the run as incomplete. Continue later with `--devam`.
+- If the estimate is above $1 the tool asks before starting (`--evet` skips the question, for scripts).
+
+Prices change. Unit prices live in the config (`fiyat:`), not in the code — check the
+[Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing) and update them.
+
+## Command reference
+
+| Command | What it does |
+|---|---|
+| `geo-pusula demo [-c config] [--ac]` | Runs the whole pipeline with a fake provider. No API key needed. Uses the bundled example config if `-c` is omitted. |
+| `geo-pusula init [file] [--zorla]` | Writes an annotated config template (default `markam.yaml`). Never overwrites without `--zorla`. |
+| `geo-pusula olc -c config` | Runs a real measurement with Gemini and writes the report. |
+| &nbsp;&nbsp;`--dry-run` | Estimate only; no API calls, no files. |
+| &nbsp;&nbsp;`--max-maliyet USD` | Budget limit for this run. |
+| &nbsp;&nbsp;`--evet` | Do not ask for confirmation above $1. |
+| &nbsp;&nbsp;`--devam` | Finish the last incomplete run with the same questions and brands; asks only the missing ones. |
+| &nbsp;&nbsp;`--arama`, `--model M`, `--tekrar N` | Override search mode, model or repeats from the config. |
+| &nbsp;&nbsp;`--ac` | Open the report in the browser. |
+| `geo-pusula rapor -c config [--demo] [--ac]` | Rebuilds the report from the latest stored measurement. |
+| `geo-pusula --version` | Prints the version. |
+
+`python -m geopusula ...` works the same way.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[YAML config] --> B[Sağlayıcı: Gemini / Demo]
+  B --> C[(SQLite)]
+  C --> D[Analiz: metrikler + güven aralığı]
+  D --> E[HTML rapor / CSV / JSON]
+```
+
+| Module | Role |
+|---|---|
+| `config.py` | Reads and validates the YAML config (clear errors, warnings for brand names in questions). |
+| `providers/` | `gemini.py` (Google Gemini API, retries on 429/5xx), `demo.py` (fake answers). |
+| `storage.py` | SQLite storage with backward-compatible migrations. |
+| `analyzer.py`, `istatistik.py` | Brand matching, metrics, Wilson intervals. |
+| `cost.py` | Actual cost, per-answer cost and pre-run estimates. |
+| `report.py` | Single-file HTML report (inline SVG, print-friendly), CSV and JSON. |
+
+## Limitations
+
+- AI answers vary. Results depend on the moment of measurement, the model and the mode; treat them as a snapshot.
+- Model-knowledge mode can differ from what real users see in a chat app; search mode is more realistic.
+- With small samples the confidence intervals are wide. The intervals also assume repeats are independent; repeats of
+  the same question tend to be similar, so the real uncertainty can be larger.
+- Only Gemini is supported today (see the roadmap).
+- This is a measurement tool. It does not guarantee any outcome.
+
+## Ethics and terms of use
+
+- GEO Pusula only uses **official APIs**. It does not scrape chat interfaces.
+- You are responsible for following the terms of use of the provider you call.
+- The example measurement uses real brand names **only to demonstrate the method**. It is not an assessment of
+  those brands or their products.
+
+## Roadmap (v0.2.0)
+
+- **Trend tracking** — `geo-pusula trend`: visibility over time with confidence bands, comparing only comparable runs.
+- **More providers** — ChatGPT (OpenAI), Perplexity and Claude (Anthropic), side by side in one report.
+- **Citation analysis** — which sites the assistants rely on in search mode, and whether yours is one of them.
+- **Question suggester** (optional) — brand-free consumer questions for a category, for you to review.
+
+## Development
+
+```bash
+git clone https://github.com/Elanur-20/geo-pusula
+cd geo-pusula
+pip install -e ".[dev]"
+pytest
+ruff check . && ruff format --check .
+```
+
+Tests never call a real API.
+
+---
+
+## Türkçe
+
+**GEO Pusula, bir markanın yapay zekâ asistanlarının cevaplarında ne kadar sık, hangi sırada ve hangi rakiplerle
+birlikte anıldığını ölçer.** Tüketicinin soracağı kategori sorularını yapay zekâya tekrar tekrar sorar ve sonucu
+güven aralıklarıyla birlikte tek dosyalık bir HTML rapora dönüştürür.
+
+Yukarıdaki örnek gerçek bir ölçümdür (10 Aralık 2026, gemini-3.1-flash-lite, arama kapalı, 30 cevap). Lescon
+cevapların %13,3'ünde (%95 güven aralığı %5,3–29,7) anılıyor. Bu oran altı marka arasında en düşüğü. Lescon yalnızca
+"yerli marka" sorulunca her seferinde anılıyor, 10 sorunun 8'inde hiç geçmiyor. Anıldığında ise hep ilk sırada.
+
+### Hızlı başlangıç
+
+```bash
+pip install git+https://github.com/Elanur-20/geo-pusula
+geo-pusula demo --ac          # API anahtarı olmadan dene (sahte veri)
+geo-pusula init markam.yaml   # kendi ölçümünü hazırla
+geo-pusula olc -c markam.yaml --dry-run   # API çağırmadan tahmini maliyet
+geo-pusula olc -c markam.yaml --ac        # gerçek ölçüm
+```
+
+API anahtarı: [Google AI Studio → API Keys](https://aistudio.google.com/apikey) sayfasından oluştur ve çalıştığın
+klasördeki `.env` dosyasına `GEMINI_API_KEY=...` olarak yaz. `.env` dosyası `.gitignore` içindedir; GitHub'a gönderilmez.
+
+**İpucu:** Sorularda marka adı geçmesin. "Markam iyi mi?" yerine "... için hangi markayı önerirsin?" gibi kategori
+soruları sor; aksi hâlde görünürlük yapay olarak yükselir. Araç bu durumda uyarı verir.
+
+### Windows kurulumu
+
+Python 3.10 veya üstü gerekir ([python.org](https://www.python.org/downloads/); kurulumda *Add python.exe to PATH*
+kutusunu işaretle).
 
 ```powershell
-python -m geopusula rapor -c config/ornek_spor_ayakkabi.yaml --ac
+py -m venv .venv
+.venv\Scripts\activate
+pip install git+https://github.com/Elanur-20/geo-pusula
+geo-pusula demo --ac
 ```
 
-## Sorun giderme
+- PowerShell `activate` betiğini engellerse: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+- `geo-pusula` komutu bulunamazsa sanal ortamın etkin olduğundan emin ol ya da `python -m geopusula demo` kullan.
+- Eski `cmd` pencerelerinde Türkçe karakterler bozuk görünürse `chcp 65001` çalıştır ya da Windows Terminal kullan.
 
-- **429 / kota hatası:** Ücretsiz katmanın dakika başına istek sınırı vardır. Araç otomatik olarak bekleyip tekrar dener; sık görürsen yapılandırmada `bekleme_saniye` değerini artır.
-- **Model bulunamadı (404):** Model adları zamanla değişir. [Model listesinden](https://ai.google.dev/gemini-api/docs/models) güncel adı alıp `model:` alanına yaz.
-- **`GEMINI_API_KEY bulunamadı`:** `.env` dosyasının proje kök klasöründe olduğundan emin ol.
+### Sorun giderme
 
-## Proje yapısı
+- **429 / kota hatası:** Ücretsiz katmanın dakika başına istek sınırı vardır. Araç otomatik olarak bekleyip tekrar
+  dener; sık görürsen yapılandırmada `bekleme_saniye` değerini artır. Ölçüm yarıda kaldıysa `--devam` ile sürdür.
+- **Model bulunamadı (404):** Model adları zamanla değişir. [Model listesinden](https://ai.google.dev/gemini-api/docs/models)
+  güncel adı alıp `model:` alanına yaz.
+- **`GEMINI_API_KEY bulunamadı`:** `.env` dosyası komutu çalıştırdığın klasörde olmalı (ya da ortam değişkeni tanımlı olmalı).
+- **Yapılandırma hatası:** Mesaj hangi alanın hatalı olduğunu ve ne beklendiğini söyler. Sıfırdan başlamak için
+  `geo-pusula init yeni.yaml`.
 
-```
-geopusula/
-├── cli.py            # komut satırı (demo / olc / rapor)
-├── config.py         # YAML yapılandırma
-├── analyzer.py       # marka eşleştirme ve metrikler
-├── cost.py           # maliyet hesabı
-├── report.py         # HTML ve CSV rapor
-├── storage.py        # SQLite
-└── providers/
-    ├── gemini.py     # Google Gemini API
-    └── demo.py       # sahte veri (test için)
-config/               # örnek ölçüm tanımları
-tests/                # pytest testleri
-```
+### Aramalı mod
 
-## Testler
+`--arama` ile cevaplar güncel Google sonuçlarına dayanır ve kaynak gösterilen siteler raporlanır. Bu mod
+**ücretsiz katmanda yoktur**; Google Cloud projesinde faturalandırma açık olmalıdır. Önce `--dry-run` ile maliyete bak,
+gerekirse `--max-maliyet` ile bütçe sınırı koy.
 
-```powershell
-pip install pytest
-python -m pytest
-```
+---
 
-## Sınırlılıklar ve yol haritası
-
-- Şu an yalnızca Gemini destekleniyor. OpenAI ve Perplexity sağlayıcıları `providers/` altına aynı arayüzle eklenebilir.
-- Marka eşleştirme kesme işaretsiz ekleri ("Nikeler") yakalamaz.
-- Model bilgisi modunda sonuçlar modelin eğitim verisini yansıtır; güncel durumu görmek için aramalı mod kullanılmalıdır.
-- Planlanan: zaman içinde trend grafiği, duygu (olumlu/olumsuz) analizi, çoklu sağlayıcı karşılaştırması.
-
-## Proje bağlamı
-
-Bu araç, Beykoz Üniversitesi Bilgisayar Mühendisliği *Engineering Design Project and Management* dersi kapsamında hazırlanan "Yapay Zekâ Görünürlüğü (GEO) Danışmanlığı" iş planının ölçüm aracı prototipi olarak geliştirilmiştir.
-
-## Lisans
+## License and author
 
 [MIT](LICENSE) © 2026 Elanur Ayşe Büyükgöz
+
+Developed for the *Engineering Design Project and Management* course at Beykoz University, as the measurement tool
+for a GEO (AI visibility) consulting business plan.
