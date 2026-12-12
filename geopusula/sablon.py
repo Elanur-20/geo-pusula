@@ -26,6 +26,9 @@ rakipler:
     alan_adi: rakipbir.com
   - ad: Rakip İki
     takma_adlar: []
+    # Marka adı sıradan bir kelimeyse (ör. Puma, Apple) yanlış eşleşmeyi önlemek için:
+    # haric_tut: ["puma hayvanı", "pumalar"]   # bu ifadelerin içindeki geçişler sayılmaz
+    # buyuk_harf_duyarli: true                 # yalnız büyük harfle başlayan geçişler sayılır
 
 # Tüketicinin yapay zekâya soracağı KATEGORİ soruları (en az bir tane).
 # Soruda marka ya da rakip adı geçmesin: görünürlük yapay olarak yükselir (araç uyarı verir).

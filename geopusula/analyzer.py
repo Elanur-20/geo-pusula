@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from .config import Ayarlar, Marka
 from .istatistik import wilson
@@ -35,16 +36,52 @@ def normallestir(metin: str) -> str:
     return metin.translate(_TR).lower()
 
 
+def _haritali_normallestir(metin: str) -> tuple[str, list[int]]:
+    """Normalleştirilmiş metin ve her karakterinin orijinal metindeki konumu.
+
+    Bazı karakterler küçültülünce iki karaktere dönüşebildiği için konumlar ayrıca tutulur.
+    """
+    parcalar, harita = [], []
+    for i, ch in enumerate(metin):
+        n = normallestir(ch)
+        parcalar.append(n)
+        harita.extend([i] * len(n))
+    return "".join(parcalar), harita
+
+
+@lru_cache(maxsize=1024)
 def _desen(ad: str) -> re.Pattern:
     # Sol ve sağ sınır: harf/rakam olmayan karakter. "Nike'ın" eşleşir, "Nikeler" eşleşmez.
     return re.compile(r"(?<![a-z0-9])" + re.escape(normallestir(ad)) + r"(?![a-z0-9])")
 
 
+def gecis_konumlari(metin: str, marka: Marka) -> list[tuple[int, int]]:
+    """Markanın (ve takma adlarının) orijinal metindeki geçişleri: [(başlangıç, bitiş), ...].
+
+    - `haric_tut` ifadelerinin içinde kalan geçişler sayılmaz ("puma hayvanı").
+    - `buyuk_harf_duyarli` ise yalnız orijinal metinde büyük harfle başlayan geçişler sayılır.
+    """
+    if not metin:
+        return []
+    norm, harita = _haritali_normallestir(metin)
+    haric = [m.span() for ifade in marka.haric_tut for m in _desen(ifade).finditer(norm)]
+    konumlar = set()
+    for ad in marka.tum_adlar:
+        for m in _desen(ad).finditer(norm):
+            bas, son = m.span()
+            if any(hb <= bas and son <= hs for hb, hs in haric):
+                continue
+            o_bas, o_son = harita[bas], harita[son - 1] + 1
+            if marka.buyuk_harf_duyarli and not metin[o_bas].isupper():
+                continue
+            konumlar.add((o_bas, o_son))
+    return sorted(konumlar)
+
+
 def ilk_gecis(metin: str, marka: Marka) -> int | None:
     """Markanın (veya takma adlarının) metindeki ilk geçiş konumu; yoksa None."""
-    norm = normallestir(metin)
-    konumlar = [m.start() for ad in marka.tum_adlar if (m := _desen(ad).search(norm))]
-    return min(konumlar) if konumlar else None
+    konumlar = gecis_konumlari(metin, marka)
+    return konumlar[0][0] if konumlar else None
 
 
 def siralama(metin: str, markalar: list[Marka]) -> dict[str, int]:

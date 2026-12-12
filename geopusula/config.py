@@ -15,6 +15,8 @@ class Marka:
     ad: str
     takma_adlar: list[str] = field(default_factory=list)
     alan_adi: str | None = None
+    haric_tut: list[str] = field(default_factory=list)  # bu ifadelerin içindeki geçişler sayılmaz
+    buyuk_harf_duyarli: bool = False  # yalnız büyük harfle başlayan geçişler sayılır
 
     @property
     def tum_adlar(self) -> list[str]:
@@ -80,7 +82,21 @@ def _marka(d: object, alan: str, dosya: Path) -> Marka:
     takma = d.get("takma_adlar") or []
     if not isinstance(takma, list):
         raise YapilandirmaHatasi(f"{alan}.takma_adlar", "liste bekleniyordu (ör. ['Lescon Spor']).", dosya)
-    return Marka(ad=str(d["ad"]).strip(), takma_adlar=[str(t) for t in takma], alan_adi=d.get("alan_adi"))
+    haric = d.get("haric_tut") or []
+    if not isinstance(haric, list):
+        raise YapilandirmaHatasi(f"{alan}.haric_tut", "liste bekleniyordu (ör. ['puma hayvanı']).", dosya)
+    buyuk = d.get("buyuk_harf_duyarli", False)
+    if not isinstance(buyuk, bool):
+        raise YapilandirmaHatasi(
+            f"{alan}.buyuk_harf_duyarli", f"true ya da false bekleniyordu, '{buyuk}' geldi.", dosya
+        )
+    return Marka(
+        ad=str(d["ad"]).strip(),
+        takma_adlar=[str(t) for t in takma],
+        alan_adi=d.get("alan_adi"),
+        haric_tut=[str(h) for h in haric if str(h).strip()],
+        buyuk_harf_duyarli=buyuk,
+    )
 
 
 def _sayi(veri: dict, alan: str, tur: type, varsayilan, dosya: Path):
