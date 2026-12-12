@@ -10,3 +10,7 @@ cikti/
 dist/
 build/
 *.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
