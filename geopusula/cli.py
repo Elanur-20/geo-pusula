@@ -23,9 +23,10 @@ from pathlib import Path
 
 from . import __version__
 from .analyzer import analiz_et, normallestir
-from .config import Ayarlar, YapilandirmaHatasi, config_ozeti, yukle
-from .cost import Tahmin, hesapla, tahmin_et, tek_cevap_maliyeti
-from .report import csv_yaz, html_rapor, json_yaz
+from .config import Ayarlar, SaglayiciAyari, YapilandirmaHatasi, config_ozeti, varsayilan_saglayici, yukle
+from .cost import Tahmin, hesapla, tahmin_et, tahminleri_topla, tek_cevap_maliyeti, topla
+from .providers import SAGLAYICI_ADLARI, olustur
+from .report import csv_yaz, html_rapor, json_yaz, saglayici_parcalari
 from .sablon import sablon_yaz
 from .storage import Depo
 
@@ -89,12 +90,23 @@ class OlcumSonucu:
     harcanan_usd: float
 
 
-def _tum_isler(ayarlar: Ayarlar) -> list[tuple[str, int]]:
-    return [(soru, t) for soru in ayarlar.sorular for t in range(1, ayarlar.tekrar + 1)]
+Is = tuple[str, str, int]  # (sağlayıcı, soru, tekrar_no)
 
 
-def _devam_bul(ayarlar: Ayarlar) -> tuple[int, list[tuple[str, int]]]:
-    """Aynı config özetine sahip son yarım ölçümü ve eksik (soru, tekrar_no) çiftlerini bulur."""
+def _tum_isler(ayarlar: Ayarlar) -> list[Is]:
+    """Her soru, her tekrar için sırayla tüm sağlayıcılar (kesilirse sağlayıcılar dengeli kalır)."""
+    return [
+        (s.ad, soru, t) for soru in ayarlar.sorular for t in range(1, ayarlar.tekrar + 1) for s in ayarlar.saglayicilar
+    ]
+
+
+def _olcum_etiketi(ayarlar: Ayarlar) -> tuple[str, str]:
+    """Ölçüm kaydındaki sağlayıcı ve model alanları; birden çok sağlayıcıda '+' ile birleştirilir."""
+    return "+".join(s.ad for s in ayarlar.saglayicilar), "+".join(s.model for s in ayarlar.saglayicilar)
+
+
+def _devam_bul(ayarlar: Ayarlar) -> tuple[int, list[Is]]:
+    """Aynı config özetine sahip son yarım ölçümü ve eksik (sağlayıcı, soru, tekrar_no) işlerini bulur."""
     db = _klasor(ayarlar, demo=False) / "olcumler.db"
     if not db.exists():
         sys.exit("Devam edilecek yarım ölçüm yok: bu proje için hiç ölçüm yapılmamış.")
@@ -106,10 +118,11 @@ def _devam_bul(ayarlar: Ayarlar) -> tuple[int, list[tuple[str, int]]]:
                 "Devam edilecek yarım ölçüm yok. (Soru listesi ya da markalar değiştiyse eski ölçüm "
                 "bu yapılandırmayla eşleşmez.)"
             )
-        if olcum["model"] != ayarlar.model or bool(olcum["arama"]) != ayarlar.arama:
+        saglayici, model = _olcum_etiketi(ayarlar)
+        if (olcum["saglayici"], olcum["model"], bool(olcum["arama"])) != (saglayici, model, ayarlar.arama):
             sys.exit(
-                f"Yarım ölçüm #{olcum['id']} farklı ayarlarla başlamış (model: {olcum['model']}, "
-                f"arama: {'açık' if olcum['arama'] else 'kapalı'}). Aynı ayarlarla devam edin."
+                f"Yarım ölçüm #{olcum['id']} farklı ayarlarla başlamış (sağlayıcı: {olcum['saglayici']}, "
+                f"model: {olcum['model']}, arama: {'açık' if olcum['arama'] else 'kapalı'}). Aynı ayarlarla devam edin."
             )
         cevaplanan = depo.cevaplanan(olcum["id"])
     finally:
@@ -119,30 +132,33 @@ def _devam_bul(ayarlar: Ayarlar) -> tuple[int, list[tuple[str, int]]]:
 
 def _olc(
     ayarlar: Ayarlar,
-    saglayici,
+    istemciler: dict,
     demo: bool,
     bekleme: float,
     butce_usd: float | None = None,
     tahmini_sorgu_usd: float = 0.0,
-    devam: tuple[int, list[tuple[str, int]]] | None = None,
+    devam: tuple[int, list[Is]] | None = None,
 ) -> OlcumSonucu:
-    """Soruları sorar ve her cevabı hemen kaydeder.
+    """Soruları her sağlayıcıya sorar ve her cevabı hemen kaydeder.
 
-    `devam` verilirse (ölçüm no, eksik çiftler) yeni ölçüm açılmaz; yalnız eksikler sorulur.
+    `istemciler`: sağlayıcı adı -> sor(soru) metodu olan nesne.
+    `devam` verilirse (ölçüm no, eksik işler) yeni ölçüm açılmaz; yalnız eksikler sorulur.
     Bütçe verilirse bir sonraki sorgunun tahmini maliyeti sınırı aşacaksa ölçüm durur ve 'yarim' işaretlenir.
     Bütçe bu çalıştırmada harcanan tutara uygulanır.
     Ctrl+C ya da beklenmeyen bir hata da ölçümü 'yarim' bırakır (o ana kadarki cevaplar kayıtlıdır).
     """
     klasor = _klasor(ayarlar, demo)
     depo = Depo(klasor / "olcumler.db")
+    modeller = {s.ad: ("demo" if demo else s.model) for s in ayarlar.saglayicilar}
     if devam:
         oid, isler = devam
         depo.durum_yaz(oid, "suruyor")
         print(f"→ Ölçüm #{oid} sürdürülüyor: {len(isler)} eksik sorgu.")
     else:
+        saglayici, model = _olcum_etiketi(ayarlar)
         oid = depo.olcum_baslat(
-            saglayici.ad,
-            ayarlar.model if not demo else "demo",
+            "demo" if demo else saglayici,
+            "demo" if demo else model,
             ayarlar.arama,
             demo,
             proje=ayarlar.proje,
@@ -151,16 +167,18 @@ def _olc(
         isler = _tum_isler(ayarlar)
     toplam = len(isler)
     arama = "açık" if ayarlar.arama else "kapalı"
+    carpan = f" × {len(ayarlar.saglayicilar)} sağlayıcı" if len(ayarlar.saglayicilar) > 1 else ""
     print(
-        f"→ {toplam} sorgu yapılacak ({len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar). "
-        f"Model: {ayarlar.model}, arama: {arama}"
+        f"→ {toplam} sorgu yapılacak ({len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar{carpan}). "
+        f"Model: {', '.join(f'{s.ad}/{s.model}' if carpan else s.model for s in ayarlar.saglayicilar)}, "
+        f"arama: {arama}"
     )
     if butce_usd is not None:
         print(f"  Bütçe sınırı: {butce_usd:.4f} $")
     yapilan, harcanan = 0, 0.0
     durum = "yarim"
     try:
-        for soru, t in isler:
+        for ad, soru, t in isler:
             if butce_usd is not None:
                 # İlk cevaplardan sonra gerçek ortalama, öncesinde tahmin kullanılır.
                 sonraki = max(tahmini_sorgu_usd, harcanan / yapilan) if yapilan else tahmini_sorgu_usd
@@ -172,10 +190,11 @@ def _olc(
                     )
                     return OlcumSonucu(klasor, oid, "yarim", yapilan, harcanan)
             yapilan += 1
-            print(f"  [{yapilan}/{toplam}] {soru[:70]}")
-            cevap = saglayici.sor(soru)
-            depo.cevap_ekle(oid, soru, t, cevap)
-            harcanan += tek_cevap_maliyeti(cevap, ayarlar.fiyat)
+            etiket = f"{ad}: " if carpan else ""
+            print(f"  [{yapilan}/{toplam}] {etiket}{soru[:70]}")
+            cevap = istemciler[ad].sor(soru)
+            depo.cevap_ekle(oid, soru, t, cevap, saglayici=ad, model=modeller[ad])
+            harcanan += tek_cevap_maliyeti(cevap, ayarlar.fiyat_bul(ad))
             if bekleme and yapilan < toplam:
                 time.sleep(bekleme)
         durum = "tamam"
@@ -185,31 +204,39 @@ def _olc(
         depo.kapat()
 
 
-def _tahmin(ayarlar: Ayarlar, sorgu_sayisi: int) -> Tahmin:
-    """Önceki ölçüm varsa onun sorgu başı ortalamasıyla, yoksa config varsayılanlarıyla tahmin."""
+def _tahmin(ayarlar: Ayarlar, isler: list[Is]) -> tuple[Tahmin, list[tuple[SaglayiciAyari, Tahmin]]]:
+    """Sağlayıcı başına tahmin: aynı model ve modla önceki ölçüm varsa onun ortalaması, yoksa config varsayılanı."""
     db = _klasor(ayarlar, demo=False) / "olcumler.db"
-    onceki = None
-    if db.exists():  # dry-run klasör ya da veritabanı oluşturmasın
-        depo = Depo(db)
-        onceki = depo.ortalama_kullanim(ayarlar.model, ayarlar.arama)
-        depo.kapat()
-    if onceki:
-        oid, girdi, cikti, arama = onceki
-        kaynak = f"aynı model ve modla yapılmış önceki ölçüm (#{oid}) ortalaması"
-        if not ayarlar.arama:
-            arama = 0.0
-    else:
-        girdi, cikti = ayarlar.tahmini_girdi_token, ayarlar.tahmini_cikti_token
-        arama = ayarlar.tahmini_arama if ayarlar.arama else 0.0
-        kaynak = "yapılandırmadaki varsayılan değerler"
-    return tahmin_et(sorgu_sayisi, girdi, cikti, arama, ayarlar.fiyat, kaynak)
+    depo = Depo(db) if db.exists() else None  # dry-run klasör ya da veritabanı oluşturmasın
+    parcalar: list[tuple[SaglayiciAyari, Tahmin]] = []
+    try:
+        for s in ayarlar.saglayicilar:
+            sayi = sum(1 for ad, _, _ in isler if ad == s.ad)
+            onceki = depo.ortalama_kullanim(s.model, ayarlar.arama) if depo else None
+            if onceki:
+                oid, girdi, cikti, arama = onceki
+                kaynak = f"aynı model ve modla yapılmış önceki ölçüm (#{oid}) ortalaması"
+                if not ayarlar.arama:
+                    arama = 0.0
+            else:
+                girdi, cikti = ayarlar.tahmini_girdi_token, ayarlar.tahmini_cikti_token
+                arama = ayarlar.tahmini_arama if ayarlar.arama else 0.0
+                kaynak = "yapılandırmadaki varsayılan değerler"
+            parcalar.append((s, tahmin_et(sayi, girdi, cikti, arama, s.fiyat, kaynak)))
+    finally:
+        if depo:
+            depo.kapat()
+    kaynaklar = sorted({t.kaynak for _, t in parcalar})
+    return tahminleri_topla([t for _, t in parcalar], "; ".join(kaynaklar)), parcalar
 
 
-def _tahmin_yazdir(t: Tahmin, ayarlar: Ayarlar) -> None:
-    f = ayarlar.fiyat
-    print(f"Tahmini maliyet ({ayarlar.model}, arama {'açık' if ayarlar.arama else 'kapalı'})")
-    tam = len(ayarlar.sorular) * ayarlar.tekrar
+def _tahmin_yazdir(t: Tahmin, ayarlar: Ayarlar, parcalar: list[tuple[SaglayiciAyari, Tahmin]]) -> None:
+    modeller = ", ".join(s.model for s in ayarlar.saglayicilar)
+    print(f"Tahmini maliyet ({modeller}, arama {'açık' if ayarlar.arama else 'kapalı'})")
+    tam = len(_tum_isler(ayarlar))
     aciklama = f"{len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar"
+    if len(ayarlar.saglayicilar) > 1:
+        aciklama += f" × {len(ayarlar.saglayicilar)} sağlayıcı"
     if t.sorgu_sayisi != tam:
         aciklama = f"{tam} sorgunun eksik kalanı"
     print(f"  Sorgu sayısı          : {t.sorgu_sayisi} ({aciklama})")
@@ -217,9 +244,15 @@ def _tahmin_yazdir(t: Tahmin, ayarlar: Ayarlar) -> None:
     print(f"  Token maliyeti        : {t.token_usd:.4f} $")
     print(f"  Tahmini arama         : {t.arama_sayisi:.0f} → {t.arama_usd:.4f} $")
     print(f"  Toplam (kota hariç)   : {t.toplam_usd:.4f} $  (sorgu başı {t.sorgu_basi_usd:.5f} $)")
-    print(
-        f"  Ücretsiz kota düşülünce: {t.ucretsiz_kotayla_usd:.4f} $  (aylık {f.aylik_ucretsiz_arama} arama varsayımı)"
-    )
+    kotalar = [f"{s.ad} {s.fiyat.aylik_ucretsiz_arama}" for s in ayarlar.saglayicilar if s.fiyat.aylik_ucretsiz_arama]
+    if kotalar and ayarlar.arama:
+        print(
+            f"  Ücretsiz kota düşülünce: {t.ucretsiz_kotayla_usd:.4f} $  (aylık ücretsiz arama: {', '.join(kotalar)})"
+        )
+    if len(parcalar) > 1:
+        print("  Sağlayıcılara göre:")
+        for s, pt in parcalar:
+            print(f"    {s.ad:<11}{s.model:<26}{pt.sorgu_sayisi:>4} sorgu  {pt.toplam_usd:.4f} $")
     print(f"  Dayanak: {t.kaynak}. Gerçek maliyet farklı olabilir.")
 
 
@@ -229,14 +262,16 @@ def _rapor(ayarlar: Ayarlar, demo: bool, ac: bool, olcum_id: int | None = None) 
     olcum = depo.olcum(olcum_id) if olcum_id is not None else depo.son_olcum()
     if not olcum:
         sys.exit("Bu proje için kayıtlı ölçüm yok. Önce 'olc' komutunu çalıştırın.")
-    a = analiz_et(ayarlar, depo.cevaplar(olcum["id"]))
+    kayitlar = depo.cevaplar(olcum["id"])
     depo.kapat()
-    m = hesapla(a, ayarlar.fiyat)
+    a = analiz_et(ayarlar, kayitlar)
+    parcalar = saglayici_parcalari(ayarlar, kayitlar)
+    m = topla([p.maliyet for p in parcalar], a.toplam_cevap) if parcalar else hesapla(a, ayarlar.fiyat)
     yol = klasor / "rapor.html"
-    olcum["beklenen"] = len(ayarlar.sorular) * ayarlar.tekrar
-    html_rapor(ayarlar, a, m, olcum, yol)
-    csv_yaz(a, klasor)
-    json_yaz(ayarlar, a, m, olcum, klasor)
+    olcum["beklenen"] = len(_tum_isler(ayarlar))
+    html_rapor(ayarlar, a, m, olcum, yol, parcalar=parcalar)
+    csv_yaz(a, klasor, parcalar=parcalar)
+    json_yaz(ayarlar, a, m, olcum, klasor, parcalar=parcalar)
     benim = next(x for x in a.markalar if x.ad == ayarlar.marka.ad)
     print(f"\n✓ Rapor: {yol}")
     if olcum.get("durum", "tamam") != "tamam":
@@ -283,10 +318,15 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("-c", "--config", help="Verilmezse paketle gelen örnek yapılandırma kullanılır")
     d.add_argument("--ac", action="store_true", help="Raporu tarayıcıda aç")
 
-    o = alt.add_parser("olc", help="Gemini API ile gerçek ölçüm yap ve rapor üret")
+    o = alt.add_parser("olc", help="Yapay zekâ API'leriyle gerçek ölçüm yap ve rapor üret")
     o.add_argument("-c", "--config", required=True)
-    o.add_argument("--arama", action="store_true", help="Google arama ile cevapla (faturalandırma gerekir)")
-    o.add_argument("--model", help="Yapılandırmadaki modeli geçersiz kıl")
+    o.add_argument("--arama", action="store_true", help="Web aramasıyla cevapla (sağlayıcıya göre ücretli)")
+    o.add_argument(
+        "--saglayici",
+        choices=SAGLAYICI_ADLARI,
+        help="Yalnız bu sağlayıcıyla ölç (yapılandırmada yoksa varsayılan model ve fiyatla eklenir)",
+    )
+    o.add_argument("--model", help="Modeli geçersiz kıl (tek sağlayıcıyla ölçerken)")
     o.add_argument("--tekrar", type=int, help="Yapılandırmadaki tekrar sayısını geçersiz kıl")
     o.add_argument("--ac", action="store_true")
     o.add_argument("--devam", action="store_true", help="Aynı yapılandırmanın son yarım ölçümünü tamamla")
@@ -341,22 +381,29 @@ def main(argv: list[str] | None = None) -> None:
         from .providers.demo import DemoSaglayici
 
         print("⚠ DEMO modu: cevaplar sahtedir, sonuçlar gerçek değildir.")
-        _olc(ayarlar, DemoSaglayici(ayarlar), demo=True, bekleme=0)
+        istemciler = {s.ad: DemoSaglayici(ayarlar, tohum=42 + i) for i, s in enumerate(ayarlar.saglayicilar)}
+        _olc(ayarlar, istemciler, demo=True, bekleme=0)
         _rapor(ayarlar, demo=True, ac=args.ac)
     elif args.komut == "olc":
         if args.arama:
             ayarlar.arama = True
+        if args.saglayici:
+            secilen = [s for s in ayarlar.saglayicilar if s.ad == args.saglayici]
+            ayarlar.saglayicilar = secilen or [varsayilan_saglayici(args.saglayici)]
         if args.model:
-            ayarlar.model = args.model
+            if len(ayarlar.saglayicilar) > 1:
+                p.error("--model birden çok sağlayıcıyla kullanılamaz; --saglayici ile birini seçin.")
+            ayarlar.saglayicilar[0].model = args.model
+        ayarlar.model, ayarlar.fiyat = ayarlar.saglayicilar[0].model, ayarlar.saglayicilar[0].fiyat
         if args.tekrar:
             ayarlar.tekrar = args.tekrar
         butce = args.max_maliyet if args.max_maliyet is not None else ayarlar.max_maliyet_usd
         devam = _devam_bul(ayarlar) if args.devam else None
-        tahmin = _tahmin(ayarlar, len(devam[1]) if devam else len(ayarlar.sorular) * ayarlar.tekrar)
+        tahmin, tahmin_parcalari = _tahmin(ayarlar, devam[1] if devam else _tum_isler(ayarlar))
         if args.dry_run:
             if devam:
                 print(f"Yarım ölçüm #{devam[0]}: {len(devam[1])} eksik sorgu.")
-            _tahmin_yazdir(tahmin, ayarlar)
+            _tahmin_yazdir(tahmin, ayarlar, tahmin_parcalari)
             if butce is not None:
                 print(
                     f"  Bütçe sınırı: {butce:.4f} $" + ("  ⚠ tahmin sınırı aşıyor" if tahmin.toplam_usd > butce else "")
@@ -367,13 +414,11 @@ def main(argv: list[str] | None = None) -> None:
             if not _onay(f"Tahmini maliyet {tahmin.toplam_usd:.2f} $. Devam edilsin mi? [e/H] "):
                 sys.exit("İptal edildi. Ayrıntı için: --dry-run")
         _env_yukle()
-        from .providers.gemini import GeminiSaglayici
-
-        saglayici = GeminiSaglayici(ayarlar.model, arama=ayarlar.arama)
+        istemciler = {s.ad: olustur(s.ad, s.model, ayarlar.arama) for s in ayarlar.saglayicilar}
         try:
             sonuc = _olc(
                 ayarlar,
-                saglayici,
+                istemciler,
                 demo=False,
                 bekleme=ayarlar.bekleme_saniye,
                 butce_usd=butce,

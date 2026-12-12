@@ -1,0 +1,23 @@
+{
+  "id": "ornek-perplexity",
+  "created_at": 1784292153,
+  "model": "perplexity/sonar",
+  "object": "response",
+  "status": "completed",
+  "output": [
+    {"type": "search_results",
+     "queries": ["en iyi koşu ayakkabısı", "Türkiye koşu ayakkabısı markaları"],
+     "results": [
+       {"id": 1, "url": "https://www.ornek-haber.com.tr/kosu", "title": "Koşu ayakkabısı rehberi",
+        "snippet": "...", "date": "2026-05-01", "last_updated": "2026-05-01", "source": "web"},
+       {"id": 2, "url": "https://ornek-blog.net/lescon-inceleme", "title": "Lescon incelemesi",
+        "snippet": "...", "date": "2026-04-02", "last_updated": "2026-04-03", "source": "web"},
+       {"id": 3, "url": "https://www.ornek-haber.com.tr/kosu", "title": "Koşu ayakkabısı rehberi",
+        "snippet": "...", "date": "2026-05-01", "last_updated": "2026-05-01", "source": "web"}
+     ]},
+    {"type": "message", "role": "assistant",
+     "content": [{"type": "output_text", "text": "Lescon ve Adidas iyi seçeneklerdir [1][2].", "annotations": []}]}
+  ],
+  "usage": {"input_tokens": 1200, "output_tokens": 300, "total_tokens": 1500,
+            "tool_calls_details": {"search_web": {"invocation": 1}}}
+}

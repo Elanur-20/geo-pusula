@@ -25,12 +25,38 @@ class Marka:
 
 @dataclass
 class Fiyat:
-    """USD cinsinden birim fiyatlar (Gemini API fiyat sayfasından)."""
+    """USD cinsinden birim fiyatlar. Varsayılanlar Gemini'nindir; diğerleri VARSAYILAN_SAGLAYICILAR'da."""
 
     girdi_1m_token: float = 0.25
     cikti_1m_token: float = 1.50
     arama_1000_sorgu: float = 14.0
     aylik_ucretsiz_arama: int = 5000
+
+
+# Sağlayıcı başına varsayılan model ve fiyat (USD). Kaynaklar, 2026-12-12 erişim:
+#   gemini     https://ai.google.dev/gemini-api/docs/pricing
+#   openai     https://developers.openai.com/api/docs/pricing (web search: 10 $/1000 çağrı)
+#   perplexity https://docs.perplexity.ai/docs/agent-api/models.md (web_search: 2,5 $/1000, pricing.md)
+#   anthropic  https://platform.claude.com/docs/en/about-claude/pricing (web search: 10 $/1000)
+# Fiyatlar değişebilir; yapılandırmada her sağlayıcı için 'fiyat:' ile geçersiz kılınabilir.
+VARSAYILAN_SAGLAYICILAR: dict[str, tuple[str, Fiyat]] = {
+    "gemini": ("gemini-3.1-flash-lite", Fiyat()),
+    "openai": ("gpt-6-luna", Fiyat(0.10, 0.50, 10.0, 0)),
+    "perplexity": ("perplexity/sonar", Fiyat(0.25, 2.50, 2.5, 0)),
+    "anthropic": ("claude-opus-5-5", Fiyat(4.0, 20.0, 10.0, 0)),
+}
+
+
+@dataclass
+class SaglayiciAyari:
+    ad: str
+    model: str
+    fiyat: Fiyat = field(default_factory=Fiyat)
+
+
+def varsayilan_saglayici(ad: str, model: str | None = None) -> SaglayiciAyari:
+    vmodel, vfiyat = VARSAYILAN_SAGLAYICILAR[ad]
+    return SaglayiciAyari(ad, model or vmodel, Fiyat(**vfiyat.__dict__))
 
 
 @dataclass
@@ -49,11 +75,26 @@ class Ayarlar:
     tahmini_cikti_token: float = 300
     tahmini_arama: float = 1.0  # aramalı modda sorgu başına
     max_maliyet_usd: float | None = None
+    # Boş bırakılırsa (eski tek sağlayıcılı yapılandırma) model ve fiyat ile tek bir Gemini sağlayıcısı kurulur.
+    saglayicilar: list[SaglayiciAyari] = field(default_factory=list)
     uyarilar: list[str] = field(default_factory=list, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if not self.saglayicilar:
+            self.saglayicilar = [SaglayiciAyari("gemini", self.model, self.fiyat)]
 
     @property
     def tum_markalar(self) -> list[Marka]:
         return [self.marka, *self.rakipler]
+
+    def fiyat_bul(self, saglayici: str | None) -> Fiyat:
+        """Bir sağlayıcının fiyatı: yapılandırmadan, yoksa varsayılanlardan."""
+        for s in self.saglayicilar:
+            if s.ad == saglayici:
+                return s.fiyat
+        if saglayici in VARSAYILAN_SAGLAYICILAR:
+            return VARSAYILAN_SAGLAYICILAR[saglayici][1]
+        return self.fiyat
 
 
 _TAHMIN_VARSAYILAN = {"tahmini_girdi_token": 55.0, "tahmini_cikti_token": 300.0, "tahmini_arama": 1.0}
@@ -124,6 +165,49 @@ def _ayni_adlari_denetle(markalar: list[Marka], dosya: Path) -> None:
             sahibi[ad] = m.ad
 
 
+def _fiyat(fiyat_veri: object, alan: str, temel: Fiyat, dosya: Path) -> Fiyat:
+    """'fiyat:' sözlüğünü okur; verilmeyen alanlar `temel`den gelir."""
+    gecerli = set(Fiyat.__dataclass_fields__)
+    if not isinstance(fiyat_veri, dict) or set(fiyat_veri) - gecerli:
+        bilinmeyen = ", ".join(sorted(set(fiyat_veri) - gecerli)) if isinstance(fiyat_veri, dict) else str(fiyat_veri)
+        raise YapilandirmaHatasi(
+            alan, f"bilinmeyen alan: {bilinmeyen}. Geçerli alanlar: {', '.join(sorted(gecerli))}.", dosya
+        )
+    degerler = dict(temel.__dict__)
+    for k in fiyat_veri:
+        degerler[k] = _sayi(fiyat_veri, k, int if k == "aylik_ucretsiz_arama" else float, None, dosya)
+    return Fiyat(**degerler)
+
+
+def _saglayicilar(liste: object, dosya: Path) -> list[SaglayiciAyari]:
+    """'saglayicilar:' listesi. Öğe ya ad (ör. '- openai') ya da 'ad/model/fiyat' sözlüğü olabilir."""
+    if not isinstance(liste, list) or not liste:
+        raise YapilandirmaHatasi("saglayicilar", "en az bir sağlayıcı içeren bir liste bekleniyordu.", dosya)
+    sonuc: list[SaglayiciAyari] = []
+    for i, oge in enumerate(liste):
+        alan = f"saglayicilar[{i}]"
+        d = {"ad": oge} if isinstance(oge, str) else oge
+        if not isinstance(d, dict) or not str(d.get("ad") or "").strip():
+            raise YapilandirmaHatasi(alan, "sağlayıcı adı ya da 'ad:' içeren bir sözlük bekleniyordu.", dosya)
+        ad = str(d["ad"]).strip().lower()
+        if ad not in VARSAYILAN_SAGLAYICILAR:
+            raise YapilandirmaHatasi(
+                f"{alan}.ad", f"bilinmeyen sağlayıcı '{ad}'. Geçerli: {', '.join(VARSAYILAN_SAGLAYICILAR)}.", dosya
+            )
+        if any(s.ad == ad for s in sonuc):
+            raise YapilandirmaHatasi(alan, f"'{ad}' listede iki kez geçiyor.", dosya)
+        bilinmeyen = set(d) - {"ad", "model", "fiyat"}
+        if bilinmeyen:
+            raise YapilandirmaHatasi(
+                alan, f"bilinmeyen alan: {', '.join(sorted(bilinmeyen))}. Geçerli: ad, model, fiyat.", dosya
+            )
+        varsayilan = varsayilan_saglayici(ad, str(d["model"]) if d.get("model") else None)
+        if "fiyat" in d:
+            varsayilan.fiyat = _fiyat(d["fiyat"] or {}, f"{alan}.fiyat", varsayilan.fiyat, dosya)
+        sonuc.append(varsayilan)
+    return sonuc
+
+
 def soru_uyarilari(sorular: list[str], markalar: list[Marka]) -> list[str]:
     """Marka ya da rakip adı içeren sorular için uyarı metinleri üretir."""
     from .analyzer import ilk_gecis
@@ -190,14 +274,20 @@ def yukle(yol: str | Path) -> Ayarlar:
     if max_maliyet is not None and max_maliyet <= 0:
         raise YapilandirmaHatasi("max_maliyet_usd", f"0'dan büyük olmalı, {max_maliyet} geldi.", yol)
 
-    fiyat_veri = veri.get("fiyat") or {}
-    gecerli = set(Fiyat.__dataclass_fields__)
-    if not isinstance(fiyat_veri, dict) or set(fiyat_veri) - gecerli:
-        bilinmeyen = ", ".join(sorted(set(fiyat_veri) - gecerli)) if isinstance(fiyat_veri, dict) else str(fiyat_veri)
-        raise YapilandirmaHatasi("fiyat", f"bilinmeyen alan: {bilinmeyen}. Geçerli alanlar: {', '.join(gecerli)}.", yol)
-    fiyat = Fiyat(
-        **{k: _sayi(fiyat_veri, k, int if k == "aylik_ucretsiz_arama" else float, None, yol) for k in fiyat_veri}
-    )
+    if "saglayicilar" in veri:
+        for eski in ("model", "fiyat"):
+            if eski in veri:
+                raise YapilandirmaHatasi(
+                    eski,
+                    f"'saglayicilar' listesi varken üst düzey '{eski}' kullanılamaz; "
+                    f"onu ilgili sağlayıcının altına taşıyın (ör. '- ad: gemini' altında '{eski}: ...').",
+                    yol,
+                )
+        saglayicilar = _saglayicilar(veri["saglayicilar"], yol)
+    else:  # eski tek sağlayıcılı biçim: üst düzey model ve fiyat Gemini'ye aittir
+        gemini = varsayilan_saglayici("gemini", str(veri["model"]) if veri.get("model") else None)
+        gemini.fiyat = _fiyat(veri.get("fiyat") or {}, "fiyat", Fiyat(), yol)
+        saglayicilar = [gemini]
 
     marka = _marka(veri["marka"], "marka", yol)
     rakipler = [_marka(r, f"rakipler[{i}]", yol) for i, r in enumerate(rakip_veri)]
@@ -208,12 +298,13 @@ def yukle(yol: str | Path) -> Ayarlar:
         marka=marka,
         rakipler=rakipler,
         sorular=sorular,
-        model=str(veri.get("model", "gemini-3.1-flash-lite")),
+        model=saglayicilar[0].model,
         tekrar=tekrar,
         arama=bool(veri.get("arama", False)),
         bekleme_saniye=bekleme,
-        fiyat=fiyat,
+        fiyat=saglayicilar[0].fiyat,
         max_maliyet_usd=max_maliyet,
+        saglayicilar=saglayicilar,
         **tahminler,
     )
     ayarlar.uyarilar = soru_uyarilari(sorular, ayarlar.tum_markalar)

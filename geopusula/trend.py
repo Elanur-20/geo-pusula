@@ -59,9 +59,15 @@ class TrendSonucu:
 
 
 def _seri_kayitlari(depo: Depo, olcum: dict) -> dict[SeriAnahtari, list[dict]]:
-    """Bir ölçümün cevaplarını seri anahtarına göre gruplar."""
-    anahtar = (olcum["saglayici"], olcum["model"], bool(olcum["arama"]))
-    return {anahtar: depo.cevaplar(olcum["id"])}
+    """Bir ölçümün cevaplarını seri anahtarına göre gruplar.
+
+    Çoklu sağlayıcılı ölçümde her sağlayıcı (ve cevabı fiilen üreten model) ayrı seridir.
+    """
+    gruplar: dict[SeriAnahtari, list[dict]] = {}
+    for k in depo.cevaplar(olcum["id"]):
+        anahtar = (k["saglayici"], k["model"], bool(olcum["arama"]))
+        gruplar.setdefault(anahtar, []).append(k)
+    return gruplar
 
 
 def trend_hesapla(ayarlar: Ayarlar, depo: Depo, tum_olcumler: bool = False) -> TrendSonucu:

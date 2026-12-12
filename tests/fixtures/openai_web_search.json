@@ -1,0 +1,26 @@
+{
+  "id": "resp_ornek",
+  "model": "gpt-6-luna",
+  "output": [
+    {"type": "reasoning", "id": "rs_1", "summary": []},
+    {"type": "web_search_call", "id": "ws_1", "status": "completed",
+     "action": {"type": "search", "query": "en iyi koşu ayakkabısı markaları 2026"}},
+    {"type": "web_search_call", "id": "ws_2", "status": "completed",
+     "action": {"type": "open_page", "url": "https://www.ornek-karsilastirma.com/kosu"}},
+    {"type": "web_search_call", "id": "ws_3", "status": "completed",
+     "action": {"type": "search", "queries": ["uygun fiyatlı koşu ayakkabısı", "en iyi koşu ayakkabısı markaları 2026"]}},
+    {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed",
+     "content": [{"type": "output_text",
+                  "text": "Koşu için Nike ve Lescon öne çıkıyor; bütçe dostu seçenek Kinetix.",
+                  "annotations": [
+                    {"type": "url_citation", "start_index": 0, "end_index": 20,
+                     "url": "https://www.ornek-karsilastirma.com/kosu", "title": "Koşu ayakkabısı karşılaştırması"},
+                    {"type": "url_citation", "start_index": 21, "end_index": 40,
+                     "url": "https://ornek-forum.com/konu/123", "title": "Forum"},
+                    {"type": "url_citation", "start_index": 41, "end_index": 60,
+                     "url": "https://www.ornek-karsilastirma.com/kosu", "title": "Koşu ayakkabısı karşılaştırması"}
+                  ]}]}
+  ],
+  "usage": {"input_tokens": 9120, "output_tokens": 412, "total_tokens": 9532,
+            "output_tokens_details": {"reasoning_tokens": 128}}
+}

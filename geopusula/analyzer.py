@@ -150,7 +150,7 @@ def analiz_et(ayarlar: Ayarlar, kayitlar: list[dict]) -> Analiz:
                 kaynak_say[m.ad] += 1
         gt += c.girdi_token
         ct += c.cikti_token
-        sorgu += len(c.arama_sorgulari)
+        sorgu += c.faturali_arama
         sure += c.sure_ms
 
     toplam_gecis = sum(gecis.values()) or 1

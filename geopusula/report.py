@@ -5,13 +5,13 @@ from __future__ import annotations
 import csv
 import html
 import json
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from . import __version__
-from .analyzer import Analiz, gecis_konumlari
+from .analyzer import Analiz, analiz_et, gecis_konumlari
 from .config import Ayarlar
-from .cost import Maliyet
+from .cost import Maliyet, hesapla
 
 ANA = "#6C3BF5"
 RAKIP = "#9AA4B2"
@@ -148,6 +148,66 @@ def vurgula(metin: str, ayarlar: Ayarlar) -> str:
     return "".join(parcalar)
 
 
+@dataclass
+class SaglayiciParcasi:
+    """Bir sağlayıcının cevaplarından ayrı analiz ve kendi fiyatıyla maliyet."""
+
+    ad: str
+    model: str
+    analiz: Analiz
+    maliyet: Maliyet
+
+
+def saglayici_parcalari(ayarlar: Ayarlar, kayitlar: list[dict]) -> list[SaglayiciParcasi]:
+    """Kayıtları sağlayıcıya göre ayırır (ilk görülme sırasıyla)."""
+    gruplar: dict[str, list[dict]] = {}
+    for k in kayitlar:
+        gruplar.setdefault(k.get("saglayici") or "?", []).append(k)
+    parcalar = []
+    for ad, grup in gruplar.items():
+        modeller = list(dict.fromkeys(k.get("model") or "?" for k in grup))
+        a = analiz_et(ayarlar, grup)
+        parcalar.append(SaglayiciParcasi(ad, ", ".join(modeller), a, hesapla(a, ayarlar.fiyat_bul(ad))))
+    return parcalar
+
+
+def _saglayici_bolumu(ayarlar: Ayarlar, a: Analiz, parcalar: list[SaglayiciParcasi]) -> str:
+    """Birden çok sağlayıcı varsa: marka × sağlayıcı görünürlük ısı haritası ve sağlayıcıya göre maliyet."""
+    if len(parcalar) < 2:
+        return ""
+    ana = ayarlar.marka.ad
+    bas = "".join(f"<th>{html.escape(p.ad)}<br><span class='not'>{html.escape(p.model)}</span></th>" for p in parcalar)
+    satirlar = []
+    for x in sorted(a.markalar, key=lambda m: m.gorunurluk, reverse=True):
+        hucreler = []
+        for p in parcalar:
+            m = next(y for y in p.analiz.markalar if y.ad == x.ad)
+            ipucu = f"{x.ad} · {p.ad}: {_y(m.gorunurluk)} (%95 GA {_aralik(m.gorunurluk_alt, m.gorunurluk_ust)})"
+            hucreler.append(
+                f"<td class='isi{' yuksek' if m.gorunurluk > 0.5 else ''}' style='{_isi(m.gorunurluk)}' "
+                f"title='{html.escape(ipucu)}'>{_y(m.gorunurluk, 0)}</td>"
+            )
+        satirlar.append(
+            f"<tr class='{'ben' if x.ad == ana else ''}'><td>{html.escape(x.ad)}</td>{''.join(hucreler)}"
+            f"<td><b>{_y(x.gorunurluk, 0)}</b></td></tr>"
+        )
+    maliyet = "".join(
+        f"<tr><td>{html.escape(p.ad)}</td><td>{html.escape(p.model)}</td><td>{p.analiz.toplam_cevap}</td>"
+        f"<td>{_sayi(p.analiz.girdi_token)} / {_sayi(p.analiz.cikti_token)}</td><td>{p.analiz.arama_sorgusu}</td>"
+        f"<td>{_sayi(p.maliyet.toplam_usd, 4)} $</td><td>{_sayi(p.maliyet.sorgu_basi_usd, 5)} $</td></tr>"
+        for p in parcalar
+    )
+    return f"""<section><h2>Sağlayıcılara göre görünürlük</h2>
+<p class="not">Her hücre, o sağlayıcının cevaplarının yüzde kaçında markanın geçtiğini gösterir.
+Sağlayıcı başına {len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar; "Tümü" bütün cevapların birleşimidir.
+Hücrelerin üzerine gelince güven aralığı görünür.</p>
+<table><tr><th>Marka</th>{bas}<th>Tümü</th></tr>{"".join(satirlar)}</table></section>
+<section><h2>Sağlayıcılara göre maliyet</h2>
+<table><tr><th>Sağlayıcı</th><th>Model</th><th>Cevap</th><th>Girdi / çıktı token</th><th>Arama</th>
+<th>Toplam</th><th>Sorgu başı</th></tr>{maliyet}</table>
+<p class="not">Her sağlayıcı kendi fiyatıyla (ücretli katman, ücretsiz kota düşülmeden) hesaplanmıştır.</p></section>"""
+
+
 def _kunye(ayarlar: Ayarlar, a: Analiz, olcum: dict) -> list[tuple[str, str]]:
     """Kim, ne zaman, neyle ölçtü: rapor ve JSON için ortak künye."""
     return [
@@ -168,7 +228,14 @@ def _kunye_html(ayarlar: Ayarlar, a: Analiz, olcum: dict) -> str:
     return f'<dl class="kunye">{satirlar}</dl>'
 
 
-def json_yaz(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, klasor: Path) -> Path:
+def json_yaz(
+    ayarlar: Ayarlar,
+    a: Analiz,
+    m: Maliyet,
+    olcum: dict,
+    klasor: Path,
+    parcalar: list[SaglayiciParcasi] | None = None,
+) -> Path:
     """Tüm metrikleri ve güven aralıklarını analiz.json olarak yazar (trend ve başka araçlar için)."""
     veri = {
         "geo_pusula_surumu": __version__,
@@ -201,19 +268,39 @@ def json_yaz(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, klasor: Path)
             "ort_sure_ms": a.ort_sure_ms,
         },
         "maliyet_usd": asdict(m),
+        "saglayicilar": [
+            {
+                "ad": p.ad,
+                "model": p.model,
+                "toplam_cevap": p.analiz.toplam_cevap,
+                "markalar": [asdict(x) for x in p.analiz.markalar],
+                "maliyet_usd": asdict(p.maliyet),
+            }
+            for p in parcalar or []
+        ],
     }
     yol = klasor / "analiz.json"
     yol.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
     return yol
 
 
-def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) -> None:
+def html_rapor(
+    ayarlar: Ayarlar,
+    a: Analiz,
+    m: Maliyet,
+    olcum: dict,
+    yol: Path,
+    parcalar: list[SaglayiciParcasi] | None = None,
+) -> None:
     ana = ayarlar.marka.ad
     sirali = sorted(a.markalar, key=lambda x: x.gorunurluk, reverse=True)
     benim = next(x for x in a.markalar if x.ad == ana)
     sira_metni = f"{benim.ortalama_sira:.1f}".replace(".", ",") if benim.ortalama_sira else "—"
     demo = bool(olcum.get("demo"))
-    mod = "Google aramalı (güncel web)" if olcum["arama"] else "Model bilgisi (arama kapalı)"
+    yalniz_gemini = {p.ad for p in parcalar or []} <= {"gemini", "demo"}
+    arama_adi = "Google arama" if yalniz_gemini else "Web arama"
+    mod = f"{arama_adi}lı (güncel web)" if olcum["arama"] else "Model bilgisi (arama kapalı)"
+    kotalar = sum(s.fiyat.aylik_ucretsiz_arama for s in ayarlar.saglayicilar)
 
     matris_bas = "".join(f"<th>{html.escape(x.ad)}</th>" for x in a.markalar)
     matris_satir = "".join(
@@ -297,6 +384,7 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
 {len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar.</p>
 {gor_grafik}
 <p class="not">Çizgiler %95 güven aralığını gösterir.</p></section>
+{_saglayici_bolumu(ayarlar, a, parcalar or [])}
 <div class="iki">
 <section><h2>Ses payı</h2><p class="not">Tüm marka anılmaları içindeki pay.</p>
 {ses_grafik}</section>
@@ -316,12 +404,12 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
 <table><tr><th>Alan adı</th><th>Cevap sayısı</th></tr>{kaynak_satir}</table></section>
 <section><h2>Maliyet ve kullanım</h2><table>
 <tr><td>Girdi / çıktı token</td><td>{_sayi(a.girdi_token)} / {_sayi(a.cikti_token)}</td></tr>
-<tr><td>Google arama sorgusu</td><td>{a.arama_sorgusu}</td></tr>
+<tr><td>{arama_adi} sorgusu (faturalı)</td><td>{a.arama_sorgusu}</td></tr>
 <tr><td>Ortalama cevap süresi</td><td>{_sayi(a.ort_sure_ms / 1000, 1)} sn</td></tr>
 <tr><td>Token maliyeti (ücretli katman fiyatıyla)</td><td>{_sayi(m.token_usd, 4)} $</td></tr>
 <tr><td>Arama maliyeti (kota düşülmeden)</td><td>{_sayi(m.arama_usd, 4)} $</td></tr>
 <tr><td><b>Sorgu başına maliyet</b></td><td><b>{_sayi(m.sorgu_basi_usd, 5)} $</b></td></tr>
-<tr><td>Aylık {_sayi(ayarlar.fiyat.aylik_ucretsiz_arama)} ücretsiz arama düşülünce toplam</td>
+<tr><td>Aylık {_sayi(kotalar)} ücretsiz arama düşülünce toplam</td>
 <td>{_sayi(m.ucretsiz_aramayla_usd, 4)} $</td></tr>
 </table><p class="not">Ücretsiz katmanda (arama kapalı) token ücreti alınmaz;
 tablo ücretli katman fiyatlarıyla hesaplanmıştır.</p></section>
@@ -337,13 +425,15 @@ Ek almış biçimler ("Nike'ın") eşleşir; kesme işaretsiz ekler ("Nikeler") 
 <li>Ortalama sıra, markanın cevapta kaçıncı anılan marka olduğudur (1 = ilk).</li>
 <li>Güven aralıkları %95 Wilson skor aralığıdır. Aralıklar, aynı sorunun tekrarlarının bağımsız olduğu
 varsayımıyla hesaplanmıştır; tekrarlar birbirine benzediği için gerçek belirsizlik daha geniş olabilir.</li>
-<li>Model bilgisi modunda cevaplar modelin eğitim verisine, aramalı modda güncel Google sonuçlarına dayanır.</li>
+<li>Model bilgisi modunda cevaplar modelin eğitim verisine, aramalı modda güncel {arama_adi.lower()}
+sonuçlarına dayanır.</li>
+<li>Birden çok sağlayıcı ölçüldüyse hepsine aynı sistem talimatı ve aynı sorular verilmiştir.</li>
 </ul></section>
 </main><footer>GEO Pusula {__version__} ile üretildi · Ölçüm no {olcum["id"]}</footer></body></html>"""
     yol.write_text(sayfa, encoding="utf-8")
 
 
-def csv_yaz(a: Analiz, klasor: Path) -> None:
+def csv_yaz(a: Analiz, klasor: Path, parcalar: list[SaglayiciParcasi] | None = None) -> None:
     with open(klasor / "marka_ozeti.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(
@@ -379,3 +469,13 @@ def csv_yaz(a: Analiz, klasor: Path) -> None:
         w.writerow(["soru", *markalar])
         for s, d in a.soru_matrisi.items():
             w.writerow([s, *[f"{d[mk]:.4f}" for mk in markalar]])
+    if parcalar and len(parcalar) > 1:
+        with open(klasor / "saglayici_ozeti.csv", "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=";")
+            w.writerow(["saglayici", "model", "marka", "gorunurluk", "gorunurluk_alt", "gorunurluk_ust", "maliyet_usd"])
+            for p in parcalar:
+                for x in p.analiz.markalar:
+                    w.writerow(
+                        [p.ad, p.model, x.ad, f"{x.gorunurluk:.4f}", f"{x.gorunurluk_alt:.4f}"]
+                        + [f"{x.gorunurluk_ust:.4f}", f"{p.maliyet.toplam_usd:.6f}"]
+                    )

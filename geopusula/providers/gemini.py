@@ -13,12 +13,9 @@ import os
 import time
 from urllib.parse import urlparse
 
-from .base import Cevap, Kaynak, Saglayici
-
-SISTEM_TALIMATI = (
-    "Türkiye'deki bir tüketicinin sorusunu yanıtlıyorsun. "
-    "Somut marka veya işletme adları vererek, kısa ve öneri odaklı cevap ver."
-)
+from . import eksik_paket
+from .base import SISTEM_TALIMATI, Cevap, Kaynak, Saglayici
+from .yeniden_dene import yeniden_dene
 
 
 class GeminiSaglayici(Saglayici):
@@ -29,7 +26,7 @@ class GeminiSaglayici(Saglayici):
             from google import genai
             from google.genai import types
         except ImportError as e:  # pragma: no cover
-            raise SystemExit("google-genai paketi yüklü değil: pip install google-genai") from e
+            raise eksik_paket("google-genai") from e
 
         anahtar = api_anahtari or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
         if not anahtar:
@@ -49,28 +46,20 @@ class GeminiSaglayici(Saglayici):
     def sor(self, soru: str) -> Cevap:
         from google.genai import errors
 
-        bekle = 5.0
-        for deneme in range(1, self.azami_deneme + 1):
+        def cagir() -> Cevap:
             basla = time.perf_counter()
-            try:
-                yanit = self.client.models.generate_content(model=self.model, contents=soru, config=self.config)
-                return cevaptan_donustur(yanit, int((time.perf_counter() - basla) * 1000))
-            except errors.APIError as e:
-                kod = getattr(e, "code", None)
-                if kod in (429, 500, 503) and deneme < self.azami_deneme:
-                    print(
-                        f"  ! API {kod} döndü, {bekle:.0f} sn bekleyip tekrar deneniyor ({deneme}/{self.azami_deneme})"
-                    )
-                    time.sleep(bekle)
-                    bekle *= 2
-                    continue
-                if kod == 400 and self.arama:
-                    raise SystemExit(
-                        f"API hatası: {e}\nGoogle arama özelliği ücretsiz katmanda kullanılamaz. "
-                        "Ya projede faturalandırmayı açın ya da 'arama: false' ile çalıştırın."
-                    ) from e
-                raise
-        raise RuntimeError("Beklenmeyen durum")  # pragma: no cover
+            yanit = self.client.models.generate_content(model=self.model, contents=soru, config=self.config)
+            return cevaptan_donustur(yanit, int((time.perf_counter() - basla) * 1000))
+
+        try:
+            return yeniden_dene(cagir, azami_deneme=self.azami_deneme)
+        except errors.APIError as e:
+            if getattr(e, "code", None) == 400 and self.arama:
+                raise SystemExit(
+                    f"API hatası: {e}\nGoogle arama özelliği ücretsiz katmanda kullanılamaz. "
+                    "Ya projede faturalandırmayı açın ya da 'arama: false' ile çalıştırın."
+                ) from e
+            raise
 
 
 def _alan_adi(url: str, baslik: str, alan: str | None) -> str:

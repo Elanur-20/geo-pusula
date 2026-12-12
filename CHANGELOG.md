@@ -13,6 +13,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   "change" row for the last two runs, marked "anlamlı değil" when the intervals overlap. Different providers,
   models or modes are separate series. Older runs without a config digest are matched by their question set;
   `--tum-olcumler` also shows runs with a different question set. Writes `trend.html` and `trend.csv`.
+- More providers: OpenAI (Responses API, `web_search`), Perplexity (Agent API, `perplexity/sonar` + `web_search`)
+  and Anthropic (Messages API, `claude-opus-5-5`, `web_search_20260318`). SDKs are optional extras
+  (`[openai]`, `[perplexity]`, `[anthropic]`, `[tum]`) with a clear install hint when missing.
+- `saglayicilar:` list in the config, each with its own model and prices. Configs with a top-level `model:`/`fiyat:`
+  are read as a single Gemini provider.
+- Report: brand × provider heat map and cost per provider; `saglayici_ozeti.csv`; per-provider block in `analiz.json`.
+- `olc --saglayici AD` runs one provider only. `--devam`, `--dry-run` and the budget limit work per provider.
+- Shared retry helper for 429/5xx and connection errors (`providers/yeniden_dene.py`).
+- Live smoke tests marked `canli`, skipped by default (`pytest -m canli`).
+
+### Changed
+
+- The answer table stores provider, model and billed search count per answer (backward-compatible migration;
+  older answers take the values of their run). Trend series are split by the provider and model of each answer.
+- `geo-pusula init` writes the new `saglayicilar:` form.
 
 ## [0.1.0] - 2026-12-12
 

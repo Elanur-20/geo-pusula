@@ -37,9 +37,27 @@ sorular:
   - Uygun fiyatlı ve kaliteli bir ürün için hangi markaya bakmalıyım?
   - Yeni başlayan biri için hangi markayı önerirsin?
 
-model: gemini-3.1-flash-lite   # Kullanılacak Gemini modeli
-tekrar: 3                      # Her soru kaç kez sorulsun (en az 1). Cevaplar değişken olduğu için 3+ önerilir.
-arama: false                   # true: Google aramalı cevap (daha gerçekçi, ama faturalandırma gerekir)
+# Hangi yapay zekâ asistanlarına sorulsun? Her sağlayıcının anahtarı .env dosyasında olmalı:
+#   gemini      GEMINI_API_KEY       (ücretsiz katmanı var; aramalı mod faturalandırma ister)
+#   openai      OPENAI_API_KEY       pip install "geo-pusula[openai]"
+#   perplexity  PERPLEXITY_API_KEY   pip install "geo-pusula[perplexity]"
+#   anthropic   ANTHROPIC_API_KEY    pip install "geo-pusula[anthropic]"   (ya da: ant auth login)
+# Model ve fiyat yazılmazsa varsayılanlar kullanılır; fiyatlar değişebilir, sağlayıcının fiyat sayfasından
+# kontrol edip 'fiyat:' altına yazın. Tek sağlayıcıyla ölçmek için: geo-pusula olc -c ... --saglayici openai
+saglayicilar:
+  - ad: gemini
+    model: gemini-3.1-flash-lite
+    fiyat:
+      girdi_1m_token: 0.25       # 1 milyon girdi token'ı (USD)
+      cikti_1m_token: 1.50       # 1 milyon çıktı token'ı
+      arama_1000_sorgu: 14.0     # 1.000 arama sorgusu (aramalı mod)
+      aylik_ucretsiz_arama: 5000 # Aylık ücretsiz arama kotası
+  # - ad: openai                 # varsayılan model: gpt-6-luna
+  # - ad: perplexity             # varsayılan model: perplexity/sonar
+  # - ad: anthropic              # varsayılan model: claude-opus-5-5
+
+tekrar: 3                      # Her soru, her sağlayıcıya kaç kez sorulsun (en az 1). 3+ önerilir.
+arama: false                   # true: web aramalı cevap (daha gerçekçi, aramalar ücretlidir)
 bekleme_saniye: 4              # İstekler arası bekleme; ücretsiz katmanın hız sınırı için
 
 # Bütçe ve tahmin (isteğe bağlı)
@@ -47,14 +65,6 @@ bekleme_saniye: 4              # İstekler arası bekleme; ücretsiz katmanın h
 tahmini_girdi_token: 55        # --dry-run tahmini: sorgu başı girdi token'ı (önceki ölçüm varsa o kullanılır)
 tahmini_cikti_token: 300       # --dry-run tahmini: sorgu başı çıktı token'ı
 tahmini_arama: 1.0             # --dry-run tahmini: aramalı modda sorgu başı arama sayısı
-
-# Maliyet hesabı için birim fiyatlar (USD). Fiyatlar değişebilir; güncel değerleri
-# Gemini API fiyat sayfasından kontrol edip buraya yazın.
-fiyat:
-  girdi_1m_token: 0.25         # 1 milyon girdi token'ı
-  cikti_1m_token: 1.50         # 1 milyon çıktı token'ı
-  arama_1000_sorgu: 14.0       # 1.000 Google arama sorgusu (aramalı mod)
-  aylik_ucretsiz_arama: 5000   # Aylık ücretsiz arama kotası
 """
 
 

@@ -66,6 +66,28 @@ geo-pusula olc -c markam.yaml --ac        # real measurement, opens the report w
 Output goes to `./cikti/<project-name>/`: `rapor.html`, `marka_ozeti.csv`, `soru_matrisi.csv`, `analiz.json`
 and `olcumler.db` (every raw answer, SQLite).
 
+### More providers
+
+Ask the same questions to several assistants and compare them side by side. Install the SDKs you need and add each
+key to `.env`:
+
+```bash
+pip install "geo-pusula[tum] @ git+https://github.com/Elanur-20/geo-pusula"   # or [openai], [perplexity], [anthropic]
+```
+
+```yaml
+saglayicilar:
+  - gemini                      # GEMINI_API_KEY
+  - ad: openai                  # OPENAI_API_KEY      default model gpt-6-luna
+  - ad: perplexity              # PERPLEXITY_API_KEY  default model perplexity/sonar (Agent API)
+  - ad: anthropic               # ANTHROPIC_API_KEY or `ant auth login`; default model claude-opus-5-5
+    model: claude-opus-5-5
+    fiyat: {girdi_1m_token: 4, cikti_1m_token: 20, arama_1000_sorgu: 10}
+```
+
+The report then adds a brand × provider heat map and the cost per provider. `--saglayici openai` runs one provider
+only. Old configs with a top-level `model:` keep working: they are read as a single Gemini provider.
+
 ## Metrics
 
 | Metric | Meaning |
@@ -85,9 +107,11 @@ aliases (`takma_adlar`), phrases to ignore (`haric_tut`, e.g. "puma hayvanı") a
 
 - **Model-knowledge mode** (`arama: false`, default): answers come from the model's training data. Works on the
   Gemini free tier.
-- **Search mode** (`arama: true` or `--arama`): answers are grounded in live Google results and the report lists the
-  cited sites. Closer to what real users see, but needs billing enabled. Google currently lists
-  5,000 free searches per month, then $14 per 1,000.
+- **Search mode** (`arama: true` or `--arama`): answers are grounded in live web results and the report lists the
+  cited sites. Closer to what real users see. Gemini needs billing enabled (Google currently lists 5,000 free
+  searches per month, then $14 per 1,000). OpenAI and Anthropic charge $10 and Perplexity $2.50 per 1,000 searches,
+  plus tokens. Search results are taken from the answer's citations (OpenAI, Anthropic), the grounding sources
+  (Gemini) or the search results (Perplexity).
 
 Example: the first real measurement (30 queries, search off) used 1,647 input and 8,733 output tokens —
 **$0.0135** at paid-tier prices.
@@ -100,8 +124,11 @@ Keep costs under control:
   keeps the answers collected so far and marks the run as incomplete. Continue later with `--devam`.
 - If the estimate is above $1 the tool asks before starting (`--evet` skips the question, for scripts).
 
-Prices change. Unit prices live in the config (`fiyat:`), not in the code — check the
-[Gemini API pricing page](https://ai.google.dev/gemini-api/docs/pricing) and update them.
+Prices change. Unit prices live in the config (`fiyat:` under each provider); the code only holds defaults —
+check the provider's pricing page ([Gemini](https://ai.google.dev/gemini-api/docs/pricing),
+[OpenAI](https://developers.openai.com/api/docs/pricing),
+[Perplexity](https://docs.perplexity.ai/docs/getting-started/pricing),
+[Anthropic](https://platform.claude.com/docs/en/about-claude/pricing)) and update them.
 
 ## Command reference
 
@@ -109,12 +136,13 @@ Prices change. Unit prices live in the config (`fiyat:`), not in the code — ch
 |---|---|
 | `geo-pusula demo [-c config] [--ac]` | Runs the whole pipeline with a fake provider. No API key needed. Uses the bundled example config if `-c` is omitted. |
 | `geo-pusula init [file] [--zorla]` | Writes an annotated config template (default `markam.yaml`). Never overwrites without `--zorla`. |
-| `geo-pusula olc -c config` | Runs a real measurement with Gemini and writes the report. |
+| `geo-pusula olc -c config` | Runs a real measurement with the configured providers and writes the report. |
 | &nbsp;&nbsp;`--dry-run` | Estimate only; no API calls, no files. |
 | &nbsp;&nbsp;`--max-maliyet USD` | Budget limit for this run. |
 | &nbsp;&nbsp;`--evet` | Do not ask for confirmation above $1. |
 | &nbsp;&nbsp;`--devam` | Finish the last incomplete run with the same questions and brands; asks only the missing ones. |
-| &nbsp;&nbsp;`--arama`, `--model M`, `--tekrar N` | Override search mode, model or repeats from the config. |
+| &nbsp;&nbsp;`--saglayici AD` | Measure with one provider only (`gemini`, `openai`, `perplexity`, `anthropic`). |
+| &nbsp;&nbsp;`--arama`, `--model M`, `--tekrar N` | Override search mode, model (single provider) or repeats from the config. |
 | &nbsp;&nbsp;`--ac` | Open the report in the browser. |
 | `geo-pusula rapor -c config [--demo] [--ac]` | Rebuilds the report from the latest stored measurement. |
 | `geo-pusula trend -c config [--tum-olcumler] [--ac]` | Visibility over time across completed runs with the same questions: line chart with confidence band, table and the change between the last two runs (`trend.html`, `trend.csv`). Different providers, models or modes are kept as separate series. |
@@ -126,7 +154,7 @@ Prices change. Unit prices live in the config (`fiyat:`), not in the code — ch
 
 ```mermaid
 flowchart LR
-  A[YAML config] --> B[Sağlayıcı: Gemini / Demo]
+  A[YAML config] --> B[Sağlayıcılar: Gemini / OpenAI / Perplexity / Anthropic / Demo]
   B --> C[(SQLite)]
   C --> D[Analiz: metrikler + güven aralığı]
   D --> E[HTML rapor / CSV / JSON]
@@ -135,7 +163,7 @@ flowchart LR
 | Module | Role |
 |---|---|
 | `config.py` | Reads and validates the YAML config (clear errors, warnings for brand names in questions). |
-| `providers/` | `gemini.py` (Google Gemini API, retries on 429/5xx), `demo.py` (fake answers). |
+| `providers/` | `gemini.py`, `openai_saglayici.py` (Responses API), `perplexity.py` (Agent API), `anthropic_saglayici.py` (Messages API), `demo.py` (fake answers); shared retry on 429/5xx in `yeniden_dene.py`. |
 | `storage.py` | SQLite storage with backward-compatible migrations. |
 | `analyzer.py`, `istatistik.py` | Brand matching, metrics, Wilson intervals. |
 | `cost.py` | Actual cost, per-answer cost and pre-run estimates. |
@@ -147,7 +175,8 @@ flowchart LR
 - Model-knowledge mode can differ from what real users see in a chat app; search mode is more realistic.
 - With small samples the confidence intervals are wide. The intervals also assume repeats are independent; repeats of
   the same question tend to be similar, so the real uncertainty can be larger.
-- Only Gemini is supported today (see the roadmap).
+- API answers can differ from the consumer apps (ChatGPT, Perplexity, Claude.ai), which add their own system prompts,
+  memory and tools. All providers here get the same short system prompt.
 - This is a measurement tool. It does not guarantee any outcome.
 
 ## Ethics and terms of use
@@ -159,7 +188,6 @@ flowchart LR
 
 ## Roadmap (v0.2.0)
 
-- **More providers** — ChatGPT (OpenAI), Perplexity and Claude (Anthropic), side by side in one report.
 - **Citation analysis** — which sites the assistants rely on in search mode, and whether yours is one of them.
 - **Question suggester** (optional) — brand-free consumer questions for a category, for you to review.
 
@@ -228,6 +256,8 @@ geo-pusula demo --ac
 - **Model bulunamadı (404):** Model adları zamanla değişir. [Model listesinden](https://ai.google.dev/gemini-api/docs/models)
   güncel adı alıp `model:` alanına yaz.
 - **`GEMINI_API_KEY bulunamadı`:** `.env` dosyası komutu çalıştırdığın klasörde olmalı (ya da ortam değişkeni tanımlı olmalı).
+  Diğer sağlayıcılar için de aynısı: `OPENAI_API_KEY`, `PERPLEXITY_API_KEY`, `ANTHROPIC_API_KEY`.
+- **`'openai' paketi yüklü değil`:** Mesajdaki komutla kur, ör. `pip install "geo-pusula[openai]"`.
 - **Yapılandırma hatası:** Mesaj hangi alanın hatalı olduğunu ve ne beklendiğini söyler. Sıfırdan başlamak için
   `geo-pusula init yeni.yaml`.
 
@@ -236,6 +266,13 @@ geo-pusula demo --ac
 `--arama` ile cevaplar güncel Google sonuçlarına dayanır ve kaynak gösterilen siteler raporlanır. Bu mod
 **ücretsiz katmanda yoktur**; Google Cloud projesinde faturalandırma açık olmalıdır. Önce `--dry-run` ile maliyete bak,
 gerekirse `--max-maliyet` ile bütçe sınırı koy.
+
+### Birden çok asistan
+
+Aynı soruları ChatGPT (OpenAI), Perplexity ve Claude'a (Anthropic) da sorup yan yana karşılaştırabilirsin.
+Yapılandırmaya `saglayicilar:` listesini ekle (bkz. `geo-pusula init`), SDK'ları `pip install "geo-pusula[tum]"` ile
+kur ve anahtarları `.env` dosyasına yaz. Rapor, marka × sağlayıcı ısı haritası ve sağlayıcı başına maliyet gösterir.
+Yalnız birini çalıştırmak için `--saglayici openai`.
 
 ---
 

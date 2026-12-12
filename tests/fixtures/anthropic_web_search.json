@@ -1,0 +1,30 @@
+{
+  "id": "msg_ornek",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "x"},
+    {"type": "text", "text": "Güncel önerilere bakıyorum."},
+    {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search",
+     "input": {"query": "en iyi koşu ayakkabısı markaları"}},
+    {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1",
+     "content": [
+       {"type": "web_search_result", "url": "https://www.ornek-karsilastirma.com/kosu",
+        "title": "Koşu ayakkabısı karşılaştırması", "encrypted_content": "abc", "page_age": "May 1, 2026"},
+       {"type": "web_search_result", "url": "https://ornek-pazaryeri.com/kosu",
+        "title": "Pazaryeri", "encrypted_content": "def", "page_age": null}
+     ]},
+    {"type": "server_tool_use", "id": "srvtoolu_2", "name": "web_search",
+     "input": {"query": "Lescon koşu ayakkabısı yorum"}},
+    {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_2",
+     "content": {"type": "web_search_tool_result_error", "error_code": "too_many_requests"}},
+    {"type": "text", "text": "Nike ve Lescon öne çıkıyor.",
+     "citations": [
+       {"type": "web_search_result_location", "url": "https://www.ornek-karsilastirma.com/kosu",
+        "title": "Koşu ayakkabısı karşılaştırması", "encrypted_index": "x", "cited_text": "..."}
+     ]}
+  ],
+  "stop_reason": "end_turn",
+  "usage": {"input_tokens": 6039, "output_tokens": 931, "server_tool_use": {"web_search_requests": 1}}
+}

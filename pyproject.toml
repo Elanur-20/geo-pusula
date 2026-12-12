@@ -21,8 +21,10 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-openai = ["openai>=1.0"]          # Faz 4
-anthropic = ["anthropic>=0.40"]   # Faz 4
+openai = ["openai>=3.0"]
+perplexity = ["perplexityai>=0.51"]
+anthropic = ["anthropic>=2.0"]
+tum = ["openai>=3.0", "perplexityai>=0.51", "anthropic>=2.0"]
 dev = ["pytest>=8", "pytest-cov", "ruff>=0.5"]
 
 [project.scripts]
@@ -49,3 +51,6 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Canlı testler gerçek API çağırır (ücretli olabilir); varsayılan olarak atlanır: pytest -m canli
+addopts = "-m 'not canli'"
+markers = ["canli: gerçek API çağıran testler (anahtar gerekir, varsayılan olarak çalışmaz)"]

@@ -42,6 +42,10 @@ EK_SUTUNLAR = [
     ("olcum", "proje", "TEXT"),
     ("olcum", "config_ozet", "TEXT"),  # soru listesi + markaların SHA-256 özeti (devam ve trend için)
     ("olcum", "surum", "TEXT"),  # ölçümü yapan GEO Pusula sürümü
+    # Çoklu sağlayıcı: her cevabın sağlayıcısı ve modeli. Eski satırlarda boştur; ölçüm kaydındaki değer kullanılır.
+    ("cevap", "saglayici", "TEXT"),
+    ("cevap", "model", "TEXT"),
+    ("cevap", "arama_sayisi", "INTEGER"),  # faturalı arama; boşsa sorgu sayısı
 ]
 
 OLCUM_ALANLARI = ["id", "baslangic", "saglayici", "model", "arama", "demo", "durum", "proje", "config_ozet", "surum"]
@@ -95,31 +99,40 @@ class Depo:
         self.db.commit()
 
     def ortalama_kullanim(self, model: str, arama: bool) -> tuple[int, float, float, float] | None:
-        """Aynı model ve modla yapılmış son gerçek (demo olmayan) ölçümün sorgu başı ortalamaları.
-
-        Döner: (olcum_id, girdi_token, cikti_token, arama_sayisi) ya da None.
+        """Bu model ve modla alınmış cevapları olan son gerçek (demo olmayan) ölçümde, o modelin sorgu başı
+        ortalamaları. Döner: (olcum_id, girdi_token, cikti_token, arama_sayisi) ya da None.
         """
+        kosul = "COALESCE(c.model, o.model)=? AND o.arama=? AND o.demo=0"
         row = self.db.execute(
-            "SELECT o.id FROM olcum o WHERE o.model=? AND o.arama=? AND o.demo=0"
-            " AND EXISTS (SELECT 1 FROM cevap c WHERE c.olcum_id=o.id) ORDER BY o.id DESC LIMIT 1",
+            f"SELECT o.id FROM cevap c JOIN olcum o ON o.id=c.olcum_id WHERE {kosul} ORDER BY o.id DESC LIMIT 1",
             (model, int(arama)),
         ).fetchone()
         if not row:
             return None
         oid = row[0]
-        gt, ct, n = self.db.execute(
-            "SELECT AVG(girdi_token), AVG(cikti_token), COUNT(*) FROM cevap WHERE olcum_id=?", (oid,)
-        ).fetchone()
-        aramalar = [
-            len(json.loads(r[0])) for r in self.db.execute("SELECT sorgular FROM cevap WHERE olcum_id=?", (oid,))
-        ]
-        return oid, float(gt), float(ct), sum(aramalar) / n
+        satirlar = self.db.execute(
+            f"SELECT c.girdi_token, c.cikti_token, c.sorgular, c.arama_sayisi FROM cevap c"
+            f" JOIN olcum o ON o.id=c.olcum_id WHERE c.olcum_id=? AND {kosul}",
+            (oid, model, int(arama)),
+        ).fetchall()
+        n = len(satirlar)
+        aramalar = [a if a is not None else len(json.loads(sor)) for _, _, sor, a in satirlar]
+        return oid, sum(r[0] for r in satirlar) / n, sum(r[1] for r in satirlar) / n, sum(aramalar) / n
 
-    def cevap_ekle(self, olcum_id: int, soru: str, tekrar_no: int, c: Cevap) -> None:
+    def cevap_ekle(
+        self,
+        olcum_id: int,
+        soru: str,
+        tekrar_no: int,
+        c: Cevap,
+        saglayici: str | None = None,
+        model: str | None = None,
+    ) -> None:
+        """Cevabı kaydeder. Model: cevabı fiilen üreten model (c.model), bilinmiyorsa istenen model."""
         self.db.execute(
             "INSERT INTO cevap (olcum_id, soru, tekrar_no, metin, kaynaklar, sorgular,"
-            " girdi_token, cikti_token, sure_ms, zaman)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " girdi_token, cikti_token, sure_ms, zaman, saglayici, model, arama_sayisi)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 olcum_id,
                 soru,
@@ -131,6 +144,9 @@ class Depo:
                 c.cikti_token,
                 c.sure_ms,
                 datetime.now().isoformat(timespec="seconds"),
+                saglayici,
+                c.model or model,
+                c.arama_sayisi,
             ),
         )
         self.db.commit()
@@ -148,9 +164,16 @@ class Depo:
         ).fetchone()
         return dict(zip(OLCUM_ALANLARI, row, strict=True)) if row else None
 
-    def cevaplanan(self, olcum_id: int) -> set[tuple[str, int]]:
-        """Ölçümde zaten cevabı olan (soru, tekrar_no) çiftleri."""
-        return {(s, t) for s, t in self.db.execute("SELECT soru, tekrar_no FROM cevap WHERE olcum_id=?", (olcum_id,))}
+    def cevaplanan(self, olcum_id: int) -> set[tuple[str, str, int]]:
+        """Ölçümde zaten cevabı olan (sağlayıcı, soru, tekrar_no) üçlüleri."""
+        return {
+            (sag, s, t)
+            for sag, s, t in self.db.execute(
+                "SELECT COALESCE(c.saglayici, o.saglayici), c.soru, c.tekrar_no FROM cevap c"
+                " JOIN olcum o ON o.id=c.olcum_id WHERE c.olcum_id=?",
+                (olcum_id,),
+            )
+        }
 
     def olcumler(self, durum: str | None = "tamam", demo: bool = False) -> list[dict]:
         """Ölçümler, eskiden yeniye. durum=None ise hepsi."""
@@ -173,16 +196,19 @@ class Depo:
 
     def cevaplar(self, olcum_id: int) -> list[dict]:
         rows = self.db.execute(
-            "SELECT soru, tekrar_no, metin, kaynaklar, sorgular, girdi_token, cikti_token, sure_ms"
-            " FROM cevap WHERE olcum_id=? ORDER BY id",
+            "SELECT c.soru, c.tekrar_no, c.metin, c.kaynaklar, c.sorgular, c.girdi_token, c.cikti_token, c.sure_ms,"
+            " COALESCE(c.saglayici, o.saglayici), COALESCE(c.model, o.model), c.arama_sayisi"
+            " FROM cevap c JOIN olcum o ON o.id=c.olcum_id WHERE c.olcum_id=? ORDER BY c.id",
             (olcum_id,),
         ).fetchall()
         out = []
-        for soru, tno, metin, kay, sor, gt, ct, ms in rows:
+        for soru, tno, metin, kay, sor, gt, ct, ms, sag, model, arama in rows:
             out.append(
                 {
                     "soru": soru,
                     "tekrar_no": tno,
+                    "saglayici": sag,
+                    "model": model,
                     "cevap": Cevap(
                         metin=metin,
                         kaynaklar=[Kaynak(**k) for k in json.loads(kay)],
@@ -190,6 +216,8 @@ class Depo:
                         girdi_token=gt,
                         cikti_token=ct,
                         sure_ms=ms,
+                        arama_sayisi=arama,
+                        model=model,
                     ),
                 }
             )

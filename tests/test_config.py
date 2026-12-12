@@ -41,10 +41,11 @@ def _gecerli(**degisiklik) -> str:
 def test_sablon_yaml_olarak_okunur_ve_gecerli(tmp_path):
     yol = sablon_yaz(tmp_path / "markam.yaml")
     veri = yaml.safe_load(yol.read_text(encoding="utf-8"))
-    for alan in ("proje", "marka", "rakipler", "sorular", "model", "tekrar", "arama", "fiyat"):
+    for alan in ("proje", "marka", "rakipler", "sorular", "saglayicilar", "tekrar", "arama"):
         assert alan in veri
     a = yukle(yol)
     assert a.marka.ad == "Markam" and len(a.rakipler) >= 1 and a.sorular
+    assert [s.ad for s in a.saglayicilar] == ["gemini"] and a.saglayicilar[0].fiyat.aylik_ucretsiz_arama == 5000
     assert a.uyarilar == []  # şablondaki sorular marka adı içermemeli
 
 
