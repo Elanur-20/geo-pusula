@@ -1,4 +1,4 @@
-"""Wilson güven aralığı: PLAN.md Ek B'deki elle hesaplanmış değerler."""
+"""Wilson güven aralığı: elle hesaplanmış referans değerlerle doğrulama."""
 
 import pytest
 

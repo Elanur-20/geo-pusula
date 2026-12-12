@@ -14,3 +14,6 @@ build/
 .coverage.*
 htmlcov/
 coverage.xml
+
+# Yerel geliştirme planı (repoda tutulmuyor)
+PLAN.md

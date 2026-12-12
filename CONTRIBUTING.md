@@ -28,7 +28,7 @@ ruff format --check .
 
 ## Adding a provider
 
-Planned for v0.2.0 (see the roadmap in `PLAN.md`, Task 4.2). In short:
+Planned for v0.2.0 (see the roadmap in the README). In short:
 
 1. Add `geopusula/providers/<name>.py` implementing `Saglayici.sor(soru) -> Cevap`
    (text, sources, search queries, input/output tokens, duration).
