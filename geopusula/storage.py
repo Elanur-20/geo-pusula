@@ -152,6 +152,19 @@ class Depo:
         """Ölçümde zaten cevabı olan (soru, tekrar_no) çiftleri."""
         return {(s, t) for s, t in self.db.execute("SELECT soru, tekrar_no FROM cevap WHERE olcum_id=?", (olcum_id,))}
 
+    def olcumler(self, durum: str | None = "tamam", demo: bool = False) -> list[dict]:
+        """Ölçümler, eskiden yeniye. durum=None ise hepsi."""
+        sorgu = f"SELECT {', '.join(OLCUM_ALANLARI)} FROM olcum WHERE demo=?"
+        parametreler: list = [int(demo)]
+        if durum is not None:
+            sorgu += " AND durum=?"
+            parametreler.append(durum)
+        rows = self.db.execute(sorgu + " ORDER BY baslangic, id", parametreler).fetchall()
+        return [dict(zip(OLCUM_ALANLARI, r, strict=True)) for r in rows]
+
+    def soru_kumesi(self, olcum_id: int) -> set[str]:
+        return {r[0] for r in self.db.execute("SELECT DISTINCT soru FROM cevap WHERE olcum_id=?", (olcum_id,))}
+
     def son_olcum(self) -> dict | None:
         row = self.db.execute(f"SELECT {', '.join(OLCUM_ALANLARI)} FROM olcum ORDER BY id DESC LIMIT 1").fetchone()
         if not row:

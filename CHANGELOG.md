@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- `geo-pusula trend -c config`: visibility over time across completed runs with the same question set.
+  Line chart (measured brand highlighted with a 95% confidence band, hover details), table per run and a
+  "change" row for the last two runs, marked "anlamlı değil" when the intervals overlap. Different providers,
+  models or modes are separate series. Older runs without a config digest are matched by their question set;
+  `--tum-olcumler` also shows runs with a different question set. Writes `trend.html` and `trend.csv`.
+
 ## [0.1.0] - 2026-12-12
 
 First public release.

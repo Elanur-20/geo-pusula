@@ -4,6 +4,7 @@
     geo-pusula init  markam.yaml           # açıklamalı yapılandırma şablonu oluştur
     geo-pusula olc   -c config/ornek.yaml  # gerçek ölçüm
     geo-pusula rapor -c config/ornek.yaml  # son ölçümden raporu yeniden üret
+    geo-pusula trend -c config/ornek.yaml  # zaman içinde görünürlük
 
 `python -m geopusula ...` de aynı şekilde çalışır.
 """
@@ -249,6 +250,30 @@ def _rapor(ayarlar: Ayarlar, demo: bool, ac: bool, olcum_id: int | None = None) 
     return yol
 
 
+def _trend(ayarlar: Ayarlar, tum_olcumler: bool, ac: bool) -> Path:
+    from .trend import trend_csv, trend_hesapla, trend_html
+
+    klasor = _klasor(ayarlar, demo=False)
+    db = klasor / "olcumler.db"
+    if not db.exists():
+        sys.exit("Bu proje için kayıtlı ölçüm yok. Önce 'olc' komutunu çalıştırın.")
+    depo = Depo(db)
+    try:
+        sonuc = trend_hesapla(ayarlar, depo, tum_olcumler=tum_olcumler)
+    finally:
+        depo.kapat()
+    yol = klasor / "trend.html"
+    trend_html(ayarlar, sonuc, yol)
+    trend_csv(ayarlar, sonuc, klasor / "trend.csv")
+    for u in sonuc.uyarilar:
+        print(f"⚠ {u}")
+    olcum_sayisi = sum(len(s.noktalar) for s in sonuc.seriler)
+    print(f"✓ Trend: {yol} ({olcum_sayisi} ölçüm, {len(sonuc.seriler)} seri)")
+    if ac:
+        webbrowser.open(yol.as_uri())
+    return yol
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="geo-pusula", description="Yapay zekâ cevaplarında marka görünürlüğü ölçer.")
     p.add_argument("--version", action="version", version=f"GEO Pusula {__version__}")
@@ -273,6 +298,11 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("-c", "--config", required=True)
     r.add_argument("--demo", action="store_true", help="Demo ölçümünün raporunu üret")
     r.add_argument("--ac", action="store_true")
+
+    t = alt.add_parser("trend", help="Aynı soru setiyle yapılmış ölçümlerin zaman içindeki görünürlüğü")
+    t.add_argument("-c", "--config", required=True)
+    t.add_argument("--tum-olcumler", action="store_true", help="Soru seti farklı eski ölçümleri de göster")
+    t.add_argument("--ac", action="store_true")
 
     i = alt.add_parser("init", help="Açıklamalı, boş bir yapılandırma dosyası oluştur")
     i.add_argument(
@@ -356,6 +386,8 @@ def main(argv: list[str] | None = None) -> None:
                 "  Kaldığı yerden sürdürmek için: --devam"
             )
         _rapor(ayarlar, demo=False, ac=args.ac, olcum_id=sonuc.olcum_id)
+    elif args.komut == "trend":
+        _trend(ayarlar, tum_olcumler=args.tum_olcumler, ac=args.ac)
     else:
         _rapor(ayarlar, demo=args.demo, ac=args.ac)
 

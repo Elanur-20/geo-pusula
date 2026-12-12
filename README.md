@@ -117,6 +117,7 @@ Prices change. Unit prices live in the config (`fiyat:`), not in the code — ch
 | &nbsp;&nbsp;`--arama`, `--model M`, `--tekrar N` | Override search mode, model or repeats from the config. |
 | &nbsp;&nbsp;`--ac` | Open the report in the browser. |
 | `geo-pusula rapor -c config [--demo] [--ac]` | Rebuilds the report from the latest stored measurement. |
+| `geo-pusula trend -c config [--tum-olcumler] [--ac]` | Visibility over time across completed runs with the same questions: line chart with confidence band, table and the change between the last two runs (`trend.html`, `trend.csv`). Different providers, models or modes are kept as separate series. |
 | `geo-pusula --version` | Prints the version. |
 
 `python -m geopusula ...` works the same way.
@@ -158,7 +159,6 @@ flowchart LR
 
 ## Roadmap (v0.2.0)
 
-- **Trend tracking** — `geo-pusula trend`: visibility over time with confidence bands, comparing only comparable runs.
 - **More providers** — ChatGPT (OpenAI), Perplexity and Claude (Anthropic), side by side in one report.
 - **Citation analysis** — which sites the assistants rely on in search mode, and whether yours is one of them.
 - **Question suggester** (optional) — brand-free consumer questions for a category, for you to review.
