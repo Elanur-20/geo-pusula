@@ -293,7 +293,7 @@ def main(argv: list[str] | None = None) -> None:
         except FileExistsError as e:
             sys.exit(f"✗ {e}")
         print(f"✓ Şablon oluşturuldu: {yol}")
-        print(f"  Düzenledikten sonra: geo-pusula olc -c {yol}")
+        print(f"  Düzenledikten sonra önce maliyeti görün: geo-pusula olc -c {yol} --dry-run")
         return
 
     if getattr(args, "tekrar", None) is not None and args.tekrar < 1:
