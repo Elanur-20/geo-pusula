@@ -1,4 +1,5 @@
 """Ölçüm yapılandırmasını (YAML) okur ve doğrular."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -21,6 +22,7 @@ class Marka:
 @dataclass
 class Fiyat:
     """USD cinsinden birim fiyatlar (Gemini API fiyat sayfasından)."""
+
     girdi_1m_token: float = 0.25
     cikti_1m_token: float = 1.50
     arama_1000_sorgu: float = 14.0

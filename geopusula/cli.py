@@ -6,6 +6,7 @@
 
 `python -m geopusula ...` de aynı şekilde çalışır.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -71,7 +72,11 @@ def _olc(ayarlar: Ayarlar, saglayici, demo: bool, bekleme: float) -> Path:
     depo = Depo(klasor / "olcumler.db")
     oid = depo.olcum_baslat(saglayici.ad, ayarlar.model if not demo else "demo", ayarlar.arama, demo)
     toplam = len(ayarlar.sorular) * ayarlar.tekrar
-    print(f"→ {toplam} sorgu yapılacak ({len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar). Model: {ayarlar.model}, arama: {'açık' if ayarlar.arama else 'kapalı'}")
+    arama = "açık" if ayarlar.arama else "kapalı"
+    print(
+        f"→ {toplam} sorgu yapılacak ({len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar). "
+        f"Model: {ayarlar.model}, arama: {arama}"
+    )
     i = 0
     for soru in ayarlar.sorular:
         for t in range(1, ayarlar.tekrar + 1):
@@ -98,8 +103,10 @@ def _rapor(ayarlar: Ayarlar, demo: bool, ac: bool) -> Path:
     csv_yaz(a, klasor)
     benim = next(x for x in a.markalar if x.ad == ayarlar.marka.ad)
     print(f"\n✓ Rapor: {yol}")
-    print(f"  {ayarlar.marka.ad} görünürlüğü: %{benim.gorunurluk * 100:.1f} · ses payı: %{benim.ses_payi * 100:.1f} · "
-          f"sorgu başı maliyet: {m.sorgu_basi_usd:.5f} $")
+    print(
+        f"  {ayarlar.marka.ad} görünürlüğü: %{benim.gorunurluk * 100:.1f} · ses payı: %{benim.ses_payi * 100:.1f} · "
+        f"sorgu başı maliyet: {m.sorgu_basi_usd:.5f} $"
+    )
     if ac:
         webbrowser.open(yol.as_uri())
     return yol
@@ -136,6 +143,7 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.komut == "demo":
         from .providers.demo import DemoSaglayici
+
         print("⚠ DEMO modu: cevaplar sahtedir, sonuçlar gerçek değildir.")
         _olc(ayarlar, DemoSaglayici(ayarlar), demo=True, bekleme=0)
         _rapor(ayarlar, demo=True, ac=args.ac)
@@ -148,6 +156,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.tekrar:
             ayarlar.tekrar = args.tekrar
         from .providers.gemini import GeminiSaglayici
+
         saglayici = GeminiSaglayici(ayarlar.model, arama=ayarlar.arama)
         _olc(ayarlar, saglayici, demo=False, bekleme=ayarlar.bekleme_saniye)
         _rapor(ayarlar, demo=False, ac=args.ac)

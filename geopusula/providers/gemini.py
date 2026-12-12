@@ -6,6 +6,7 @@
                    sonuçlarına dayanır ve kaynak siteler döner. Ücretli katman
                    (faturalandırma) gerektirir; ayda 5.000 arama ücretsizdir.
 """
+
 from __future__ import annotations
 
 import os
@@ -23,8 +24,7 @@ SISTEM_TALIMATI = (
 class GeminiSaglayici(Saglayici):
     ad = "gemini"
 
-    def __init__(self, model: str, arama: bool = False, api_anahtari: str | None = None,
-                 azami_deneme: int = 5):
+    def __init__(self, model: str, arama: bool = False, api_anahtari: str | None = None, azami_deneme: int = 5):
         try:
             from google import genai
             from google.genai import types
@@ -57,7 +57,9 @@ class GeminiSaglayici(Saglayici):
             except errors.APIError as e:
                 kod = getattr(e, "code", None)
                 if kod in (429, 500, 503) and deneme < self.azami_deneme:
-                    print(f"  ! API {kod} döndü, {bekle:.0f} sn bekleyip tekrar deneniyor ({deneme}/{self.azami_deneme})")
+                    print(
+                        f"  ! API {kod} döndü, {bekle:.0f} sn bekleyip tekrar deneniyor ({deneme}/{self.azami_deneme})"
+                    )
                     time.sleep(bekle)
                     bekle *= 2
                     continue
@@ -93,12 +95,25 @@ def cevaptan_donustur(yanit, sure_ms: int = 0) -> Cevap:
             for parca in gm.grounding_chunks or []:
                 web = getattr(parca, "web", None)
                 if web and web.uri:
-                    kaynaklar.append(Kaynak(baslik=web.title or "", url=web.uri,
-                                            alan_adi=_alan_adi(web.uri, web.title or "", getattr(web, "domain", None))))
+                    kaynaklar.append(
+                        Kaynak(
+                            baslik=web.title or "",
+                            url=web.uri,
+                            alan_adi=_alan_adi(web.uri, web.title or "", getattr(web, "domain", None)),
+                        )
+                    )
     kullanim = getattr(yanit, "usage_metadata", None)
     girdi = (getattr(kullanim, "prompt_token_count", 0) or 0) if kullanim else 0
     cikti = 0
     if kullanim:
-        cikti = (getattr(kullanim, "candidates_token_count", 0) or 0) + (getattr(kullanim, "thoughts_token_count", 0) or 0)
-    return Cevap(metin=metin, kaynaklar=kaynaklar, arama_sorgulari=sorgular,
-                 girdi_token=girdi, cikti_token=cikti, sure_ms=sure_ms)
+        cikti = (getattr(kullanim, "candidates_token_count", 0) or 0) + (
+            getattr(kullanim, "thoughts_token_count", 0) or 0
+        )
+    return Cevap(
+        metin=metin,
+        kaynaklar=kaynaklar,
+        arama_sorgulari=sorgular,
+        girdi_token=girdi,
+        cikti_token=cikti,
+        sure_ms=sure_ms,
+    )

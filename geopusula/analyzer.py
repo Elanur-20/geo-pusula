@@ -1,4 +1,5 @@
 """Cevaplarda marka geçişlerini bulur ve görünürlük metriklerini hesaplar."""
+
 from __future__ import annotations
 
 import re
@@ -8,8 +9,24 @@ from dataclasses import dataclass, field
 from .config import Ayarlar, Marka
 from .providers.base import Cevap
 
-_TR = str.maketrans({"İ": "i", "I": "i", "ı": "i", "Ş": "s", "ş": "s", "Ğ": "g", "ğ": "g",
-                     "Ü": "u", "ü": "u", "Ö": "o", "ö": "o", "Ç": "c", "ç": "c", "’": "'"})
+_TR = str.maketrans(
+    {
+        "İ": "i",
+        "I": "i",
+        "ı": "i",
+        "Ş": "s",
+        "ş": "s",
+        "Ğ": "g",
+        "ğ": "g",
+        "Ü": "u",
+        "ü": "u",
+        "Ö": "o",
+        "ö": "o",
+        "Ç": "c",
+        "ç": "c",
+        "’": "'",
+    }
+)
 
 
 def normallestir(metin: str) -> str:
@@ -38,10 +55,10 @@ def siralama(metin: str, markalar: list[Marka]) -> dict[str, int]:
 @dataclass
 class MarkaSonucu:
     ad: str
-    gorunurluk: float          # markanın geçtiği cevap oranı
+    gorunurluk: float  # markanın geçtiği cevap oranı
     ortalama_sira: float | None
-    ilk_sirada: float          # ilk anılan marka olduğu cevap oranı
-    ses_payi: float            # tüm marka geçişleri içindeki pay
+    ilk_sirada: float  # ilk anılan marka olduğu cevap oranı
+    ses_payi: float  # tüm marka geçişleri içindeki pay
     gecis_sayisi: int
     kaynak_gosterilme: int = 0  # kendi alan adının kaynak olarak gösterildiği cevap sayısı
 
@@ -50,7 +67,7 @@ class MarkaSonucu:
 class Analiz:
     toplam_cevap: int
     markalar: list[MarkaSonucu]
-    soru_matrisi: dict[str, dict[str, float]]        # soru -> marka -> görünürlük
+    soru_matrisi: dict[str, dict[str, float]]  # soru -> marka -> görünürlük
     kaynak_alanlari: list[tuple[str, int]]
     girdi_token: int
     cikti_token: int
@@ -63,9 +80,14 @@ class Analiz:
 def analiz_et(ayarlar: Ayarlar, kayitlar: list[dict]) -> Analiz:
     markalar = ayarlar.tum_markalar
     n = len(kayitlar)
-    gecis = Counter(); ilk = Counter(); sira_top = defaultdict(list); kaynak_say = Counter()
-    soru_say = Counter(); soru_gecis = defaultdict(Counter)
-    alanlar = Counter(); gt = ct = sorgu = sure = bos = 0
+    gecis = Counter()
+    ilk = Counter()
+    sira_top = defaultdict(list)
+    kaynak_say = Counter()
+    soru_say = Counter()
+    soru_gecis = defaultdict(Counter)
+    alanlar = Counter()
+    gt = ct = sorgu = sure = bos = 0
 
     for k in kayitlar:
         c: Cevap = k["cevap"]
@@ -84,19 +106,43 @@ def analiz_et(ayarlar: Ayarlar, kayitlar: list[dict]) -> Analiz:
         for m in markalar:
             if m.alan_adi and any(a == m.alan_adi or a.endswith("." + m.alan_adi) for a in cevap_alanlari):
                 kaynak_say[m.ad] += 1
-        gt += c.girdi_token; ct += c.cikti_token; sorgu += len(c.arama_sorgulari); sure += c.sure_ms
+        gt += c.girdi_token
+        ct += c.cikti_token
+        sorgu += len(c.arama_sorgulari)
+        sure += c.sure_ms
 
     toplam_gecis = sum(gecis.values()) or 1
-    sonuclar = [MarkaSonucu(
-        ad=m.ad,
-        gorunurluk=gecis[m.ad] / n if n else 0.0,
-        ortalama_sira=(sum(sira_top[m.ad]) / len(sira_top[m.ad])) if sira_top[m.ad] else None,
-        ilk_sirada=ilk[m.ad] / n if n else 0.0,
-        ses_payi=gecis[m.ad] / toplam_gecis,
-        gecis_sayisi=gecis[m.ad],
-        kaynak_gosterilme=kaynak_say[m.ad]) for m in markalar]
-    matris = {soru: {m.ad: soru_gecis[soru][m.ad] / soru_say[soru] for m in markalar} for soru in ayarlar.sorular if soru_say[soru]}
-    ornekler = [{"soru": k["soru"], "metin": k["cevap"].metin} for k in kayitlar if k["tekrar_no"] == 1] if kayitlar and "tekrar_no" in kayitlar[0] else []
-    return Analiz(toplam_cevap=n, markalar=sonuclar, soru_matrisi=matris, kaynak_alanlari=alanlar.most_common(15),
-                  girdi_token=gt, cikti_token=ct, arama_sorgusu=sorgu, ort_sure_ms=(sure / n if n else 0),
-                  hic_marka_yok=bos, ornek_cevaplar=ornekler)
+    sonuclar = [
+        MarkaSonucu(
+            ad=m.ad,
+            gorunurluk=gecis[m.ad] / n if n else 0.0,
+            ortalama_sira=(sum(sira_top[m.ad]) / len(sira_top[m.ad])) if sira_top[m.ad] else None,
+            ilk_sirada=ilk[m.ad] / n if n else 0.0,
+            ses_payi=gecis[m.ad] / toplam_gecis,
+            gecis_sayisi=gecis[m.ad],
+            kaynak_gosterilme=kaynak_say[m.ad],
+        )
+        for m in markalar
+    ]
+    matris = {
+        soru: {m.ad: soru_gecis[soru][m.ad] / soru_say[soru] for m in markalar}
+        for soru in ayarlar.sorular
+        if soru_say[soru]
+    }
+    ornekler = (
+        [{"soru": k["soru"], "metin": k["cevap"].metin} for k in kayitlar if k["tekrar_no"] == 1]
+        if kayitlar and "tekrar_no" in kayitlar[0]
+        else []
+    )
+    return Analiz(
+        toplam_cevap=n,
+        markalar=sonuclar,
+        soru_matrisi=matris,
+        kaynak_alanlari=alanlar.most_common(15),
+        girdi_token=gt,
+        cikti_token=ct,
+        arama_sorgusu=sorgu,
+        ort_sure_ms=(sure / n if n else 0),
+        hic_marka_yok=bos,
+        ornek_cevaplar=ornekler,
+    )

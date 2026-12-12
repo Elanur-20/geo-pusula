@@ -1,4 +1,5 @@
 """Demo sağlayıcıyla ölçüm → veritabanı → rapor akışını uçtan uca test eder."""
+
 from pathlib import Path
 
 from geopusula import cli

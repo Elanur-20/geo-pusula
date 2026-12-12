@@ -1,5 +1,7 @@
 # 🧭 GEO Pusula
 
+![testler](https://github.com/Elanur-20/geo-pusula/actions/workflows/test.yml/badge.svg)
+
 **Yapay zekâ cevaplarında marka görünürlüğü ölçer.**
 Bir markanın ChatGPT, Gemini gibi yapay zekâ asistanlarının cevaplarında ne kadar sık, hangi sırada ve hangi rakiplerle birlikte anıldığını ölçer; sonucu tek dosyalık, görsel bir HTML rapora dönüştürür.
 

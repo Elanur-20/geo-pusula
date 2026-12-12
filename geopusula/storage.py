@@ -1,4 +1,5 @@
 """Ölçüm sonuçlarını SQLite veritabanında saklar."""
+
 from __future__ import annotations
 
 import json
@@ -42,35 +43,61 @@ class Depo:
     def olcum_baslat(self, saglayici: str, model: str, arama: bool, demo: bool) -> int:
         cur = self.db.execute(
             "INSERT INTO olcum (baslangic, saglayici, model, arama, demo) VALUES (?,?,?,?,?)",
-            (datetime.now().isoformat(timespec="seconds"), saglayici, model, int(arama), int(demo)))
+            (datetime.now().isoformat(timespec="seconds"), saglayici, model, int(arama), int(demo)),
+        )
         self.db.commit()
         return cur.lastrowid
 
     def cevap_ekle(self, olcum_id: int, soru: str, tekrar_no: int, c: Cevap) -> None:
         self.db.execute(
-            "INSERT INTO cevap (olcum_id, soru, tekrar_no, metin, kaynaklar, sorgular, girdi_token, cikti_token, sure_ms, zaman)"
+            "INSERT INTO cevap (olcum_id, soru, tekrar_no, metin, kaynaklar, sorgular,"
+            " girdi_token, cikti_token, sure_ms, zaman)"
             " VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (olcum_id, soru, tekrar_no, c.metin,
-             json.dumps([k.__dict__ for k in c.kaynaklar], ensure_ascii=False),
-             json.dumps(c.arama_sorgulari, ensure_ascii=False),
-             c.girdi_token, c.cikti_token, c.sure_ms, datetime.now().isoformat(timespec="seconds")))
+            (
+                olcum_id,
+                soru,
+                tekrar_no,
+                c.metin,
+                json.dumps([k.__dict__ for k in c.kaynaklar], ensure_ascii=False),
+                json.dumps(c.arama_sorgulari, ensure_ascii=False),
+                c.girdi_token,
+                c.cikti_token,
+                c.sure_ms,
+                datetime.now().isoformat(timespec="seconds"),
+            ),
+        )
         self.db.commit()
 
     def son_olcum(self) -> dict | None:
-        row = self.db.execute("SELECT id, baslangic, saglayici, model, arama, demo FROM olcum ORDER BY id DESC LIMIT 1").fetchone()
+        row = self.db.execute(
+            "SELECT id, baslangic, saglayici, model, arama, demo FROM olcum ORDER BY id DESC LIMIT 1"
+        ).fetchone()
         if not row:
             return None
-        return dict(zip(["id", "baslangic", "saglayici", "model", "arama", "demo"], row))
+        return dict(zip(["id", "baslangic", "saglayici", "model", "arama", "demo"], row, strict=True))
 
     def cevaplar(self, olcum_id: int) -> list[dict]:
         rows = self.db.execute(
-            "SELECT soru, tekrar_no, metin, kaynaklar, sorgular, girdi_token, cikti_token, sure_ms FROM cevap WHERE olcum_id=? ORDER BY id",
-            (olcum_id,)).fetchall()
+            "SELECT soru, tekrar_no, metin, kaynaklar, sorgular, girdi_token, cikti_token, sure_ms"
+            " FROM cevap WHERE olcum_id=? ORDER BY id",
+            (olcum_id,),
+        ).fetchall()
         out = []
         for soru, tno, metin, kay, sor, gt, ct, ms in rows:
-            out.append({"soru": soru, "tekrar_no": tno,
-                        "cevap": Cevap(metin=metin, kaynaklar=[Kaynak(**k) for k in json.loads(kay)],
-                                       arama_sorgulari=json.loads(sor), girdi_token=gt, cikti_token=ct, sure_ms=ms)})
+            out.append(
+                {
+                    "soru": soru,
+                    "tekrar_no": tno,
+                    "cevap": Cevap(
+                        metin=metin,
+                        kaynaklar=[Kaynak(**k) for k in json.loads(kay)],
+                        arama_sorgulari=json.loads(sor),
+                        girdi_token=gt,
+                        cikti_token=ct,
+                        sure_ms=ms,
+                    ),
+                }
+            )
         return out
 
     def kapat(self) -> None:

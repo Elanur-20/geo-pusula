@@ -4,9 +4,13 @@ from geopusula.providers.base import Cevap, Kaynak
 
 
 def _ayar():
-    return Ayarlar(proje="t", marka=Marka("Lescon", alan_adi="lescon.com.tr"),
-                   rakipler=[Marka("Nike"), Marka("Kinetix", takma_adlar=["Kinetiks"])],
-                   sorular=["s1", "s2"], tekrar=2)
+    return Ayarlar(
+        proje="t",
+        marka=Marka("Lescon", alan_adi="lescon.com.tr"),
+        rakipler=[Marka("Nike"), Marka("Kinetix", takma_adlar=["Kinetiks"])],
+        sorular=["s1", "s2"],
+        tekrar=2,
+    )
 
 
 def test_normallestir_turkce():
@@ -35,7 +39,12 @@ def test_siralama_ilk_gecise_gore():
 def test_analiz_metrikleri():
     a = _ayar()
     kayit = [
-        {"soru": "s1", "cevap": Cevap("Lescon ve Nike", kaynaklar=[Kaynak("lescon.com.tr", "u", "lescon.com.tr")], arama_sorgulari=["q"])},
+        {
+            "soru": "s1",
+            "cevap": Cevap(
+                "Lescon ve Nike", kaynaklar=[Kaynak("lescon.com.tr", "u", "lescon.com.tr")], arama_sorgulari=["q"]
+            ),
+        },
         {"soru": "s1", "cevap": Cevap("Nike")},
         {"soru": "s2", "cevap": Cevap("Kinetix, Lescon")},
         {"soru": "s2", "cevap": Cevap("marka yok")},

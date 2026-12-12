@@ -1,4 +1,5 @@
 """Paketleme: sürüm, paket içi örnek config ve .env yükleme sırası."""
+
 import os
 from pathlib import Path
 

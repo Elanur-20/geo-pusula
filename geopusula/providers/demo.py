@@ -3,6 +3,7 @@
 UYARI: Ürettiği cevaplar GERÇEK DEĞİLDİR. Yalnızca aracın akışını ve raporu
 göstermek içindir; sonuçları hiçbir yerde gerçek ölçüm olarak kullanmayın.
 """
+
 from __future__ import annotations
 
 import random
@@ -34,7 +35,11 @@ class DemoSaglayici(Saglayici):
         if self.ayarlar.arama:
             for site in self.rng.sample(_SITELER, k=self.rng.randint(1, 3)):
                 kaynaklar.append(Kaynak(baslik=site, url=f"https://{site}/demo", alan_adi=site))
-        return Cevap(metin=metin, kaynaklar=kaynaklar,
-                     arama_sorgulari=[soru] if self.ayarlar.arama else [],
-                     girdi_token=self.rng.randint(40, 80), cikti_token=self.rng.randint(150, 400),
-                     sure_ms=self.rng.randint(600, 2500))
+        return Cevap(
+            metin=metin,
+            kaynaklar=kaynaklar,
+            arama_sorgulari=[soru] if self.ayarlar.arama else [],
+            girdi_token=self.rng.randint(40, 80),
+            cikti_token=self.rng.randint(150, 400),
+            sure_ms=self.rng.randint(600, 2500),
+        )
