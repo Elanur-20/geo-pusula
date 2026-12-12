@@ -146,6 +146,7 @@ check the provider's pricing page ([Gemini](https://ai.google.dev/gemini-api/doc
 | &nbsp;&nbsp;`--ac` | Open the report in the browser. |
 | `geo-pusula rapor -c config [--demo] [--ac]` | Rebuilds the report from the latest stored measurement. |
 | `geo-pusula trend -c config [--tum-olcumler] [--ac]` | Visibility over time across completed runs with the same questions: line chart with confidence band, table and the change between the last two runs (`trend.html`, `trend.csv`). Different providers, models or modes are kept as separate series. |
+| `geo-pusula sorular --kategori K [--sayi N] [-c config] [--cikti dosya]` | Prints brand-free consumer questions for a category as YAML, from built-in Turkish templates (no API call). With `-c`, questions already in the config are skipped and brand names are flagged. |
 | `geo-pusula --version` | Prints the version. |
 
 `python -m geopusula ...` works the same way.
@@ -188,7 +189,6 @@ flowchart LR
 
 ## Roadmap (v0.2.0)
 
-- **Question suggester** (optional) — brand-free consumer questions for a category, for you to review.
 
 ## Development
 

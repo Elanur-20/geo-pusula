@@ -5,6 +5,7 @@
     geo-pusula olc   -c config/ornek.yaml  # gerçek ölçüm
     geo-pusula rapor -c config/ornek.yaml  # son ölçümden raporu yeniden üret
     geo-pusula trend -c config/ornek.yaml  # zaman içinde görünürlük
+    geo-pusula sorular --kategori "koşu ayakkabısı"  # marka içermeyen soru önerileri
 
 `python -m geopusula ...` de aynı şekilde çalışır.
 """
@@ -311,6 +312,35 @@ def _trend(ayarlar: Ayarlar, tum_olcumler: bool, ac: bool) -> Path:
     return yol
 
 
+def _sorular(args) -> None:
+    from .soru_onerici import marka_uyarilari, soru_oner, yaml_metni
+
+    try:
+        sorular = soru_oner(args.kategori, args.sayi)
+    except ValueError as e:
+        sys.exit(f"✗ {e}")
+    uyarilar: list[str] = []
+    if args.config:
+        try:
+            ayarlar = yukle(args.config)
+        except (YapilandirmaHatasi, FileNotFoundError) as e:
+            sys.exit(f"✗ Yapılandırma hatası: {e}")
+        mevcut = {normallestir(x) for x in ayarlar.sorular}
+        sorular = [x for x in sorular if normallestir(x) not in mevcut]
+        uyarilar = marka_uyarilari(sorular, ayarlar.tum_markalar)
+    for u in uyarilar:
+        print(f"⚠ {u}", file=sys.stderr)
+    metin = yaml_metni(args.kategori, sorular, uyarilar)
+    if args.cikti:
+        yol = Path(args.cikti)
+        if yol.exists():
+            sys.exit(f"✗ {yol} zaten var; üzerine yazılmadı.")
+        yol.write_text(metin, encoding="utf-8")
+        print(f"✓ {len(sorular)} soru önerisi yazıldı: {yol}")
+    else:
+        print(metin, end="")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="geo-pusula", description="Yapay zekâ cevaplarında marka görünürlüğü ölçer.")
     p.add_argument("--version", action="version", version=f"GEO Pusula {__version__}")
@@ -346,6 +376,12 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--tum-olcumler", action="store_true", help="Soru seti farklı eski ölçümleri de göster")
     t.add_argument("--ac", action="store_true")
 
+    q = alt.add_parser("sorular", help="Kategori için marka adı içermeyen soru önerileri (API çağırmaz)")
+    q.add_argument("--kategori", required=True, help="Ör. 'koşu ayakkabısı'")
+    q.add_argument("--sayi", type=int, default=20, help="Önerilecek soru sayısı (varsayılan 20)")
+    q.add_argument("-c", "--config", help="Verilirse marka adı denetimi yapılır ve mevcut sorular çıkarılır")
+    q.add_argument("--cikti", help="YAML'ı ekrana değil bu dosyaya yaz")
+
     i = alt.add_parser("init", help="Açıklamalı, boş bir yapılandırma dosyası oluştur")
     i.add_argument(
         "dosya", nargs="?", default="markam.yaml", help="Oluşturulacak YAML dosyası (varsayılan: markam.yaml)"
@@ -366,6 +402,10 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(f"✗ {e}")
         print(f"✓ Şablon oluşturuldu: {yol}")
         print(f"  Düzenledikten sonra önce maliyeti görün: geo-pusula olc -c {yol} --dry-run")
+        return
+
+    if args.komut == "sorular":
+        _sorular(args)
         return
 
     if getattr(args, "tekrar", None) is not None and args.tekrar < 1:

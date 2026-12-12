@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Citation analysis (search mode): full list of cited sites with type (brand site, competitor site, other),
   each brand's own-site citations, and short data-based insights in the report; `kaynak_alanlari.csv` and
   `kaynak_analizi` in `analiz.json`. In model-knowledge mode the section shows a note instead.
+- `geo-pusula sorular --kategori ...`: brand-free question suggestions as YAML from Turkish templates, no API call.
 
 ### Changed
 
