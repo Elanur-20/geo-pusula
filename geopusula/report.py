@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import csv
 import html
+import json
+from dataclasses import asdict
 from pathlib import Path
 
-from .analyzer import Analiz
+from . import __version__
+from .analyzer import Analiz, gecis_konumlari
 from .config import Ayarlar
 from .cost import Maliyet
 
@@ -40,6 +43,23 @@ pre { white-space:pre-wrap; background:#F6F7FB; padding:12px; border-radius:8px;
 .iki { display:grid; grid-template-columns:1fr 1fr; gap:20px }
 @media (max-width:800px) { .iki { grid-template-columns:1fr } }
 footer { text-align:center; color:var(--gri); font-size:12px; padding:20px }
+.kunye { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 18px; margin:0 }
+.kunye dt { font-size:12px; color:var(--gri) } .kunye dd { margin:2px 0 0; font-weight:600; font-size:14px }
+mark { background:#E4E7EC; color:inherit; padding:0 2px; border-radius:3px }
+mark.ben { background:#E2D8FF; outline:1px solid var(--ana) }
+@media print {
+  body { background:#fff; color:#000 }
+  header { background:none; color:#000; border-bottom:2px solid #000; padding:12px 0 }
+  main { max-width:none; padding:12px 0 }
+  .kartlar { margin:12px 0 }
+  .kart, section { box-shadow:none; border:1px solid #999; break-inside:avoid }
+  .kart .d.ana, .kart .ga { color:#000 }
+  td.isi { background:none !important; color:#000 !important }
+  td.isi.yuksek { font-weight:700; text-decoration:underline }
+  .demo { background:none; border:2px solid #000; color:#000 }
+  mark, mark.ben { background:none; outline:none; text-decoration:underline; font-weight:700 }
+  details > pre { display:block }
+}
 """.replace("__ANA__", ANA)
 
 
@@ -109,6 +129,84 @@ def _isi(v: float) -> str:
     return f"background: rgba(108,59,245,{a:.2f}); color: {'#fff' if v > 0.5 else '#1d1d2b'}"
 
 
+def vurgula(metin: str, ayarlar: Ayarlar) -> str:
+    """Cevap metnini HTML'e çevirir; marka geçişlerini <mark> ile, ölçülen markayı ayrı sınıfla vurgular."""
+    araliklar = []
+    for m in ayarlar.tum_markalar:
+        sinif = "ben" if m.ad == ayarlar.marka.ad else ""
+        araliklar += [(b, s, sinif, m.ad) for b, s in gecis_konumlari(metin, m)]
+    araliklar.sort(key=lambda x: (x[0], -(x[1] - x[0])))
+    parcalar, konum = [], 0
+    for bas, son, sinif, ad in araliklar:
+        if bas < konum:  # çakışan geçiş (ör. takma ad içinde marka adı): ilki yeterli
+            continue
+        parcalar.append(html.escape(metin[konum:bas]))
+        sinif_attr = f' class="{sinif}"' if sinif else ""
+        parcalar.append(f'<mark{sinif_attr} title="{html.escape(ad)}">{html.escape(metin[bas:son])}</mark>')
+        konum = son
+    parcalar.append(html.escape(metin[konum:]))
+    return "".join(parcalar)
+
+
+def _kunye(ayarlar: Ayarlar, a: Analiz, olcum: dict) -> list[tuple[str, str]]:
+    """Kim, ne zaman, neyle ölçtü: rapor ve JSON için ortak künye."""
+    return [
+        ("Sağlayıcı", str(olcum.get("saglayici", "—"))),
+        ("Model", str(olcum.get("model", "—"))),
+        ("Mod", "Arama açık" if olcum.get("arama") else "Arama kapalı (model bilgisi)"),
+        ("Tarih-saat", _tarih(olcum.get("baslangic", ""))),
+        ("Soru × tekrar", f"{len(ayarlar.sorular)} × {ayarlar.tekrar}"),
+        ("Toplam cevap", str(a.toplam_cevap)),
+        ("GEO Pusula sürümü", olcum.get("surum") or "bilinmiyor (eski ölçüm)"),
+    ]
+
+
+def _kunye_html(ayarlar: Ayarlar, a: Analiz, olcum: dict) -> str:
+    satirlar = "".join(
+        f"<div><dt>{html.escape(k)}</dt><dd>{html.escape(v)}</dd></div>" for k, v in _kunye(ayarlar, a, olcum)
+    )
+    return f'<dl class="kunye">{satirlar}</dl>'
+
+
+def json_yaz(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, klasor: Path) -> Path:
+    """Tüm metrikleri ve güven aralıklarını analiz.json olarak yazar (trend ve başka araçlar için)."""
+    veri = {
+        "geo_pusula_surumu": __version__,
+        "olcum": {
+            "id": olcum.get("id"),
+            "proje": ayarlar.proje,
+            "saglayici": olcum.get("saglayici"),
+            "model": olcum.get("model"),
+            "arama": bool(olcum.get("arama")),
+            "demo": bool(olcum.get("demo")),
+            "baslangic": olcum.get("baslangic"),
+            "durum": olcum.get("durum", "tamam"),
+            "olcum_surumu": olcum.get("surum"),
+            "config_ozet": olcum.get("config_ozet"),
+            "soru_sayisi": len(ayarlar.sorular),
+            "tekrar": ayarlar.tekrar,
+            "beklenen_cevap": olcum.get("beklenen"),
+        },
+        "olculen_marka": ayarlar.marka.ad,
+        "guven_duzeyi": 0.95,
+        "toplam_cevap": a.toplam_cevap,
+        "hic_marka_yok": a.hic_marka_yok,
+        "markalar": [asdict(x) for x in a.markalar],
+        "soru_matrisi": a.soru_matrisi,
+        "kaynak_alanlari": [{"alan_adi": d, "cevap_sayisi": n} for d, n in a.kaynak_alanlari],
+        "kullanim": {
+            "girdi_token": a.girdi_token,
+            "cikti_token": a.cikti_token,
+            "arama_sorgusu": a.arama_sorgusu,
+            "ort_sure_ms": a.ort_sure_ms,
+        },
+        "maliyet_usd": asdict(m),
+    }
+    yol = klasor / "analiz.json"
+    yol.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
+    return yol
+
+
 def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) -> None:
     ana = ayarlar.marka.ad
     sirali = sorted(a.markalar, key=lambda x: x.gorunurluk, reverse=True)
@@ -120,7 +218,11 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
     matris_bas = "".join(f"<th>{html.escape(x.ad)}</th>" for x in a.markalar)
     matris_satir = "".join(
         f"<tr><td class='soru'>{html.escape(s)}</td>"
-        + "".join(f"<td style='{_isi(v)}'>{_y(v, 0)}</td>" for v in d.values())
+        + "".join(
+            f"<td class='isi{' yuksek' if v > 0.5 else ''}' style='{_isi(v)}' "
+            f"title='{html.escape(s)}: {_y(v, 0)}'>{_y(v, 0)}</td>"
+            for v in d.values()
+        )
         + "</tr>"
         for s, d in a.soru_matrisi.items()
     )
@@ -151,8 +253,9 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
     ses_grafik = _bar_svg([x.ad for x in ses_sirali], [x.ses_payi for x in ses_sirali], ana, gen=260)
     ilk_grafik = _bar_svg([x.ad for x in ilk_sirali], [x.ilk_sirada for x in ilk_sirali], ana, gen=260)
     kunye = f"Yapay zekâ cevaplarında marka görünürlüğü · {_tarih(olcum['baslangic'])} · {html.escape(olcum['model'])}"
+    kunye_tablo = _kunye_html(ayarlar, a, olcum)
     ornek = "".join(
-        f"<details><summary>{html.escape(o['soru'])}</summary><pre>{html.escape(o['metin'])}</pre></details>"
+        f"<details><summary>{html.escape(o['soru'])}</summary><pre>{vurgula(o['metin'], ayarlar)}</pre></details>"
         for o in a.ornek_cevaplar
     )
     uyari = (
@@ -188,6 +291,7 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
   <div class="kart"><div class="b">Toplam cevap</div><div class="d">{a.toplam_cevap}</div></div>
 </div>
 {uyari}
+<section><h2>Ölçüm künyesi</h2>{kunye_tablo}</section>
 <section><h2>Marka görünürlüğü</h2>
 <p class="not">Markanın en az bir kez anıldığı cevapların oranı.
 {len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar.</p>
@@ -217,12 +321,14 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
 <tr><td>Token maliyeti (ücretli katman fiyatıyla)</td><td>{_sayi(m.token_usd, 4)} $</td></tr>
 <tr><td>Arama maliyeti (kota düşülmeden)</td><td>{_sayi(m.arama_usd, 4)} $</td></tr>
 <tr><td><b>Sorgu başına maliyet</b></td><td><b>{_sayi(m.sorgu_basi_usd, 5)} $</b></td></tr>
-<tr><td>Aylık 5.000 ücretsiz arama düşülünce toplam</td><td>{_sayi(m.ucretsiz_aramayla_usd, 4)} $</td></tr>
+<tr><td>Aylık {_sayi(ayarlar.fiyat.aylik_ucretsiz_arama)} ücretsiz arama düşülünce toplam</td>
+<td>{_sayi(m.ucretsiz_aramayla_usd, 4)} $</td></tr>
 </table><p class="not">Ücretsiz katmanda (arama kapalı) token ücreti alınmaz;
 tablo ücretli katman fiyatlarıyla hesaplanmıştır.</p></section>
 </div>
 <section><h2>Örnek cevaplar</h2>
-<p class='not'>Her sorunun ilk cevabı. Tamamı olcumler.db dosyasındadır.</p>{ornek}</section>
+<p class='not'>Her sorunun ilk cevabı. Tamamı olcumler.db dosyasındadır.
+Marka adları vurgulanmıştır; <mark class="ben">{html.escape(ana)}</mark> ayrı renktedir.</p>{ornek}</section>
 <section><h2>Yöntem ve sınırlılıklar</h2><ul class="not">
 <li>Her soru {ayarlar.tekrar} kez sorulmuştur;
 yapay zekâ cevapları her seferinde değişebildiği için sonuçlar oran olarak verilir.</li>
@@ -233,7 +339,7 @@ Ek almış biçimler ("Nike'ın") eşleşir; kesme işaretsiz ekler ("Nikeler") 
 varsayımıyla hesaplanmıştır; tekrarlar birbirine benzediği için gerçek belirsizlik daha geniş olabilir.</li>
 <li>Model bilgisi modunda cevaplar modelin eğitim verisine, aramalı modda güncel Google sonuçlarına dayanır.</li>
 </ul></section>
-</main><footer>GEO Pusula ile üretildi · Ölçüm no {olcum["id"]}</footer></body></html>"""
+</main><footer>GEO Pusula {__version__} ile üretildi · Ölçüm no {olcum["id"]}</footer></body></html>"""
     yol.write_text(sayfa, encoding="utf-8")
 
 

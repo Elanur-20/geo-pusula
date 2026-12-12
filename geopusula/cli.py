@@ -24,7 +24,7 @@ from . import __version__
 from .analyzer import analiz_et, normallestir
 from .config import Ayarlar, YapilandirmaHatasi, config_ozeti, yukle
 from .cost import Tahmin, hesapla, tahmin_et, tek_cevap_maliyeti
-from .report import csv_yaz, html_rapor
+from .report import csv_yaz, html_rapor, json_yaz
 from .sablon import sablon_yaz
 from .storage import Depo
 
@@ -235,6 +235,7 @@ def _rapor(ayarlar: Ayarlar, demo: bool, ac: bool, olcum_id: int | None = None) 
     olcum["beklenen"] = len(ayarlar.sorular) * ayarlar.tekrar
     html_rapor(ayarlar, a, m, olcum, yol)
     csv_yaz(a, klasor)
+    json_yaz(ayarlar, a, m, olcum, klasor)
     benim = next(x for x in a.markalar if x.ad == ayarlar.marka.ad)
     print(f"\n✓ Rapor: {yol}")
     if olcum.get("durum", "tamam") != "tamam":

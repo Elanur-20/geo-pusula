@@ -7,6 +7,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
+from . import __version__
 from .providers.base import Cevap, Kaynak
 
 SEMA = """
@@ -40,9 +41,10 @@ EK_SUTUNLAR = [
     ("olcum", "durum", "TEXT DEFAULT 'tamam'"),  # suruyor | yarim | tamam
     ("olcum", "proje", "TEXT"),
     ("olcum", "config_ozet", "TEXT"),  # soru listesi + markaların SHA-256 özeti (devam ve trend için)
+    ("olcum", "surum", "TEXT"),  # ölçümü yapan GEO Pusula sürümü
 ]
 
-OLCUM_ALANLARI = ["id", "baslangic", "saglayici", "model", "arama", "demo", "durum", "proje", "config_ozet"]
+OLCUM_ALANLARI = ["id", "baslangic", "saglayici", "model", "arama", "demo", "durum", "proje", "config_ozet", "surum"]
 
 
 class Depo:
@@ -69,8 +71,8 @@ class Depo:
         config_ozet: str | None = None,
     ) -> int:
         cur = self.db.execute(
-            "INSERT INTO olcum (baslangic, saglayici, model, arama, demo, durum, proje, config_ozet)"
-            " VALUES (?,?,?,?,?,?,?,?)",
+            "INSERT INTO olcum (baslangic, saglayici, model, arama, demo, durum, proje, config_ozet, surum)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
             (
                 datetime.now().isoformat(timespec="seconds"),
                 saglayici,
@@ -80,6 +82,7 @@ class Depo:
                 "suruyor",
                 proje,
                 config_ozet,
+                __version__,
             ),
         )
         self.db.commit()
