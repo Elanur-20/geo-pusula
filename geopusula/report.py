@@ -12,6 +12,7 @@ from .cost import Maliyet
 
 ANA = "#6C3BF5"
 RAKIP = "#9AA4B2"
+HATA = "#1d1d2b"  # güven aralığı çizgisi
 
 _CSS = """:root { --ana:__ANA__; --koyu:#1d1d2b; --gri:#667085; }
 * { box-sizing:border-box }
@@ -22,7 +23,7 @@ main { max-width:1100px; margin:0 auto; padding:28px 24px 60px }
 .kartlar { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin:-50px 0 24px }
 .kart { background:#fff; border-radius:14px; padding:18px 20px; box-shadow:0 6px 20px rgba(30,30,60,.08) }
 .kart .b { font-size:13px; color:var(--gri) } .kart .d { font-size:30px; font-weight:700; margin-top:4px }
-.kart .d.ana { color:var(--ana) }
+.kart .d.ana { color:var(--ana) } .kart .ga { font-size:14px; font-weight:600; color:var(--gri) }
 section { background:#fff; border-radius:14px; padding:22px 26px; margin-bottom:20px;
   box-shadow:0 2px 10px rgba(30,30,60,.05) }
 h2 { margin:0 0 14px; font-size:19px } .not { color:var(--gri); font-size:13px }
@@ -46,7 +47,15 @@ def _y(x: float, d: int = 1) -> str:
     return f"%{x * 100:.{d}f}".replace(".", ",")
 
 
-def _bar_svg(etiketler: list[str], degerler: list[float], vurgu: str, yuzde: bool = True, gen: int = 560) -> str:
+def _bar_svg(
+    etiketler: list[str],
+    degerler: list[float],
+    vurgu: str,
+    yuzde: bool = True,
+    gen: int = 560,
+    araliklar: list[tuple[float, float]] | None = None,
+) -> str:
+    """Yatay çubuk grafik. `araliklar` verilirse her çubuğa güven aralığı (hata çizgisi) çizilir."""
     satir_h, sol = 34, 130
     h = satir_h * len(etiketler) + 10
     enb = max(degerler + [1e-9])
@@ -59,9 +68,25 @@ def _bar_svg(etiketler: list[str], degerler: list[float], vurgu: str, yuzde: boo
         parcalar.append(f'<rect x="{sol}" y="{y + 4}" width="{gen}" height="22" rx="5" fill="#EEF0F4"/>')
         parcalar.append(f'<rect x="{sol}" y="{y + 4}" width="{max(w, 2):.1f}" height="22" rx="5" fill="{renk}"/>')
         etiket = _y(v) if yuzde else f"{v:.2f}".replace(".", ",")
-        parcalar.append(f'<text x="{sol + max(w, 2) + 8:.1f}" y="{y + 20}" class="deger">{etiket}</text>')
+        etiket_x = sol + max(w, 2) + 8
+        if araliklar:
+            alt, ust = araliklar[i]
+            x1, x2, yo = sol + gen * alt, sol + gen * ust, y + 15
+            parcalar.append(
+                f'<g class="hata" stroke="{HATA}" stroke-width="1.5">'
+                f'<line x1="{x1:.1f}" y1="{yo}" x2="{x2:.1f}" y2="{yo}"/>'
+                f'<line x1="{x1:.1f}" y1="{yo - 6}" x2="{x1:.1f}" y2="{yo + 6}"/>'
+                f'<line x1="{x2:.1f}" y1="{yo - 6}" x2="{x2:.1f}" y2="{yo + 6}"/></g>'
+            )
+            etiket_x = max(etiket_x, x2 + 8)
+        parcalar.append(f'<text x="{etiket_x:.1f}" y="{y + 20}" class="deger">{etiket}</text>')
     parcalar.append("</svg>")
     return "".join(parcalar)
+
+
+def _aralik(alt: float, ust: float, d: int = 1) -> str:
+    """Güven aralığı metni: %5,3–29,7"""
+    return f"{_y(alt, d)}–{_y(ust, d)[1:]}"
 
 
 def _sayi(x: float, d: int = 0) -> str:
@@ -109,10 +134,17 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
 
     marka_satir = "".join(
         f"<tr class='{'ben' if x.ad == ana else ''}'><td>{html.escape(x.ad)}</td><td>{_y(x.gorunurluk)}</td>"
+        f"<td>{_aralik(x.gorunurluk_alt, x.gorunurluk_ust)}</td>"
         f"<td>{_sira(x)}</td><td>{_y(x.ilk_sirada)}</td>"
         f"<td>{_y(x.ses_payi)}</td><td>{x.gecis_sayisi}</td>"
         f"<td>{x.kaynak_gosterilme if olcum['arama'] else '—'}</td></tr>"
         for x in sirali
+    )
+    gor_grafik = _bar_svg(
+        [x.ad for x in sirali],
+        [x.gorunurluk for x in sirali],
+        ana,
+        araliklar=[(x.gorunurluk_alt, x.gorunurluk_ust) for x in sirali],
     )
     ses_sirali = sorted(a.markalar, key=lambda x: x.ses_payi, reverse=True)
     ilk_sirali = sorted(a.markalar, key=lambda x: x.ilk_sirada, reverse=True)
@@ -142,7 +174,8 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
 <main>
 <div class="kartlar">
   <div class="kart"><div class="b">{html.escape(ana)} görünürlüğü</div>
-<div class="d ana">{_y(benim.gorunurluk)}</div></div>
+<div class="d ana">{_y(benim.gorunurluk)}
+<span class="ga">({_aralik(benim.gorunurluk_alt, benim.gorunurluk_ust)})</span></div></div>
   <div class="kart"><div class="b">Ortalama sıra (anıldığında)</div><div class="d">{sira_metni}</div></div>
   <div class="kart"><div class="b">Ses payı</div><div class="d">{_y(benim.ses_payi)}</div></div>
   <div class="kart"><div class="b">Toplam cevap</div><div class="d">{a.toplam_cevap}</div></div>
@@ -151,7 +184,8 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
 <section><h2>Marka görünürlüğü</h2>
 <p class="not">Markanın en az bir kez anıldığı cevapların oranı.
 {len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar.</p>
-{_bar_svg([x.ad for x in sirali], [x.gorunurluk for x in sirali], ana)}</section>
+{gor_grafik}
+<p class="not">Çizgiler %95 güven aralığını gösterir.</p></section>
 <div class="iki">
 <section><h2>Ses payı</h2><p class="not">Tüm marka anılmaları içindeki pay.</p>
 {ses_grafik}</section>
@@ -159,7 +193,8 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
 {ilk_grafik}</section>
 </div>
 <section><h2>Özet tablo</h2>
-<table><tr><th>Marka</th><th>Görünürlük</th><th>Ort. sıra</th><th>İlk sırada</th><th>Ses payı</th><th>Geçiş</th>
+<table><tr><th>Marka</th><th>Görünürlük</th><th>%95 güven aralığı</th><th>Ort. sıra</th>
+<th>İlk sırada</th><th>Ses payı</th><th>Geçiş</th>
 <th>Sitesi kaynak gösterildi</th></tr>{marka_satir}</table>
 <p class="not">Hiçbir markanın geçmediği cevap sayısı: {a.hic_marka_yok}</p></section>
 <section><h2>Soru bazında görünürlük</h2>
@@ -187,6 +222,8 @@ yapay zekâ cevapları her seferinde değişebildiği için sonuçlar oran olara
 <li>Marka eşleştirme Türkçe karakterleri sadeleştirerek yapılır (NIKE = Nike = nıke).
 Ek almış biçimler ("Nike'ın") eşleşir; kesme işaretsiz ekler ("Nikeler") eşleşmez.</li>
 <li>Ortalama sıra, markanın cevapta kaçıncı anılan marka olduğudur (1 = ilk).</li>
+<li>Güven aralıkları %95 Wilson skor aralığıdır. Aralıklar, aynı sorunun tekrarlarının bağımsız olduğu
+varsayımıyla hesaplanmıştır; tekrarlar birbirine benzediği için gerçek belirsizlik daha geniş olabilir.</li>
 <li>Model bilgisi modunda cevaplar modelin eğitim verisine, aramalı modda güncel Google sonuçlarına dayanır.</li>
 </ul></section>
 </main><footer>GEO Pusula ile üretildi · Ölçüm no {olcum["id"]}</footer></body></html>"""
@@ -197,7 +234,17 @@ def csv_yaz(a: Analiz, klasor: Path) -> None:
     with open(klasor / "marka_ozeti.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(
-            ["marka", "gorunurluk", "ortalama_sira", "ilk_sirada", "ses_payi", "gecis_sayisi", "kaynak_gosterilme"]
+            [
+                "marka",
+                "gorunurluk",
+                "ortalama_sira",
+                "ilk_sirada",
+                "ses_payi",
+                "gecis_sayisi",
+                "kaynak_gosterilme",
+                "gorunurluk_alt",
+                "gorunurluk_ust",
+            ]
         )
         for x in a.markalar:
             w.writerow(
@@ -209,6 +256,8 @@ def csv_yaz(a: Analiz, klasor: Path) -> None:
                     f"{x.ses_payi:.4f}",
                     x.gecis_sayisi,
                     x.kaynak_gosterilme,
+                    f"{x.gorunurluk_alt:.4f}",
+                    f"{x.gorunurluk_ust:.4f}",
                 ]
             )
     with open(klasor / "soru_matrisi.csv", "w", newline="", encoding="utf-8-sig") as f:

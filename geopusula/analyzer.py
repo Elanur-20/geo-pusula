@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from .config import Ayarlar, Marka
+from .istatistik import wilson
 from .providers.base import Cevap
 
 _TR = str.maketrans(
@@ -61,6 +62,10 @@ class MarkaSonucu:
     ses_payi: float  # tüm marka geçişleri içindeki pay
     gecis_sayisi: int
     kaynak_gosterilme: int = 0  # kendi alan adının kaynak olarak gösterildiği cevap sayısı
+    gorunurluk_alt: float = 0.0  # %95 Wilson güven aralığı
+    gorunurluk_ust: float = 0.0
+    ilk_sirada_alt: float = 0.0
+    ilk_sirada_ust: float = 0.0
 
 
 @dataclass
@@ -121,6 +126,10 @@ def analiz_et(ayarlar: Ayarlar, kayitlar: list[dict]) -> Analiz:
             ses_payi=gecis[m.ad] / toplam_gecis,
             gecis_sayisi=gecis[m.ad],
             kaynak_gosterilme=kaynak_say[m.ad],
+            gorunurluk_alt=wilson(gecis[m.ad], n)[0],
+            gorunurluk_ust=wilson(gecis[m.ad], n)[1],
+            ilk_sirada_alt=wilson(ilk[m.ad], n)[0],
+            ilk_sirada_ust=wilson(ilk[m.ad], n)[1],
         )
         for m in markalar
     ]
