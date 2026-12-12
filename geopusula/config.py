@@ -40,45 +40,131 @@ class Ayarlar:
     arama: bool = False
     bekleme_saniye: float = 4.0
     fiyat: Fiyat = field(default_factory=Fiyat)
+    uyarilar: list[str] = field(default_factory=list, repr=False, compare=False)
 
     @property
     def tum_markalar(self) -> list[Marka]:
         return [self.marka, *self.rakipler]
 
 
-def _marka(d: dict | str) -> Marka:
+class YapilandirmaHatasi(ValueError):
+    """Kullanıcı dostu yapılandırma hatası: hangi alan, ne bekleniyordu."""
+
+    def __init__(self, alan: str, mesaj: str, dosya: Path | None = None):
+        self.alan = alan
+        yer = f"{dosya}: " if dosya else ""
+        super().__init__(f"{yer}'{alan}' alanı: {mesaj}")
+
+
+def _marka(d: object, alan: str, dosya: Path) -> Marka:
     if isinstance(d, str):
-        return Marka(ad=d)
-    if "ad" not in d:
-        raise ValueError(f"Markada 'ad' alanı eksik: {d}")
-    return Marka(ad=d["ad"], takma_adlar=list(d.get("takma_adlar") or []), alan_adi=d.get("alan_adi"))
+        if not d.strip():
+            raise YapilandirmaHatasi(alan, "marka adı boş olamaz.", dosya)
+        return Marka(ad=d.strip())
+    if not isinstance(d, dict):
+        raise YapilandirmaHatasi(
+            alan, f"marka adı (metin) ya da 'ad:' içeren bir sözlük bekleniyordu, '{d}' geldi.", dosya
+        )
+    if not str(d.get("ad") or "").strip():
+        raise YapilandirmaHatasi(f"{alan}.ad", "marka adı zorunlu (ör. 'ad: Lescon').", dosya)
+    takma = d.get("takma_adlar") or []
+    if not isinstance(takma, list):
+        raise YapilandirmaHatasi(f"{alan}.takma_adlar", "liste bekleniyordu (ör. ['Lescon Spor']).", dosya)
+    return Marka(ad=str(d["ad"]).strip(), takma_adlar=[str(t) for t in takma], alan_adi=d.get("alan_adi"))
+
+
+def _sayi(veri: dict, alan: str, tur: type, varsayilan, dosya: Path):
+    deger = veri.get(alan, varsayilan)
+    try:
+        return tur(deger)
+    except (TypeError, ValueError):
+        beklenen = "tam sayı" if tur is int else "sayı"
+        raise YapilandirmaHatasi(alan, f"{beklenen} bekleniyordu, '{deger}' geldi.", dosya) from None
+
+
+def _ayni_adlari_denetle(markalar: list[Marka], dosya: Path) -> None:
+    """Aynı ad (veya takma ad) iki farklı markada tanımlanmışsa hata verir."""
+    from .analyzer import normallestir  # analyzer config'i içe aktardığı için burada
+
+    sahibi: dict[str, str] = {}
+    for m in markalar:
+        for ad in {normallestir(a) for a in m.tum_adlar}:
+            if ad in sahibi:
+                raise YapilandirmaHatasi(
+                    "marka/rakipler",
+                    f"'{ad}' adı hem '{sahibi[ad]}' hem '{m.ad}' için tanımlanmış; her marka adı bir kez geçmeli.",
+                    dosya,
+                )
+            sahibi[ad] = m.ad
+
+
+def soru_uyarilari(sorular: list[str], markalar: list[Marka]) -> list[str]:
+    """Marka ya da rakip adı içeren sorular için uyarı metinleri üretir."""
+    from .analyzer import ilk_gecis
+
+    uyarilar = []
+    for soru in sorular:
+        gecenler = [m.ad for m in markalar if ilk_gecis(soru, m) is not None]
+        if gecenler:
+            uyarilar.append(
+                f"Bu soru marka adı içeriyor ({', '.join(gecenler)}), görünürlük yapay olarak yükselir: {soru}"
+            )
+    return uyarilar
 
 
 def yukle(yol: str | Path) -> Ayarlar:
     yol = Path(yol)
     if not yol.exists():
         raise FileNotFoundError(f"Yapılandırma dosyası bulunamadı: {yol}")
-    veri = yaml.safe_load(yol.read_text(encoding="utf-8")) or {}
+    try:
+        veri = yaml.safe_load(yol.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        raise YapilandirmaHatasi(
+            "(dosya)", f"YAML okunamadı, girinti ve iki nokta üst üsteleri kontrol edin. {e}", yol
+        ) from e
+    if not isinstance(veri, dict):
+        raise YapilandirmaHatasi("(dosya)", "'alan: değer' satırlarından oluşan bir YAML bekleniyordu.", yol)
 
-    for alan in ("proje", "marka", "sorular"):
-        if alan not in veri:
-            raise ValueError(f"Yapılandırmada '{alan}' alanı zorunlu.")
-    sorular = [s.strip() for s in veri["sorular"] if str(s).strip()]
+    for alan, ornek in (("proje", "proje: Markam"), ("marka", "marka: {ad: Markam}"), ("sorular", "sorular: [...]")):
+        if alan not in veri or veri[alan] in (None, ""):
+            raise YapilandirmaHatasi(alan, f"zorunlu alan eksik (ör. '{ornek}').", yol)
+
+    if not isinstance(veri["sorular"], list):
+        raise YapilandirmaHatasi("sorular", "soru listesi bekleniyordu ('- ' ile başlayan satırlar).", yol)
+    sorular = [str(s).strip() for s in veri["sorular"] if s is not None and str(s).strip()]
     if not sorular:
-        raise ValueError("En az bir soru gerekli.")
+        raise YapilandirmaHatasi("sorular", "en az bir soru gerekli.", yol)
 
-    tekrar = int(veri.get("tekrar", 3))
+    rakip_veri = veri.get("rakipler") or []
+    if not isinstance(rakip_veri, list) or not rakip_veri:
+        raise YapilandirmaHatasi("rakipler", "en az bir rakip içeren bir liste gerekli (ör. '- ad: Nike').", yol)
+
+    tekrar = _sayi(veri, "tekrar", int, 3, yol)
     if tekrar < 1:
-        raise ValueError("'tekrar' en az 1 olmalı.")
+        raise YapilandirmaHatasi("tekrar", f"en az 1 olmalı, {tekrar} geldi.", yol)
+    bekleme = _sayi(veri, "bekleme_saniye", float, 4.0, yol)
 
-    return Ayarlar(
+    fiyat_veri = veri.get("fiyat") or {}
+    gecerli = set(Fiyat.__dataclass_fields__)
+    if not isinstance(fiyat_veri, dict) or set(fiyat_veri) - gecerli:
+        bilinmeyen = ", ".join(sorted(set(fiyat_veri) - gecerli)) if isinstance(fiyat_veri, dict) else str(fiyat_veri)
+        raise YapilandirmaHatasi("fiyat", f"bilinmeyen alan: {bilinmeyen}. Geçerli alanlar: {', '.join(gecerli)}.", yol)
+    fiyat = Fiyat(**{k: _sayi(fiyat_veri, k, float, None, yol) for k in fiyat_veri})
+
+    marka = _marka(veri["marka"], "marka", yol)
+    rakipler = [_marka(r, f"rakipler[{i}]", yol) for i, r in enumerate(rakip_veri)]
+    _ayni_adlari_denetle([marka, *rakipler], yol)
+
+    ayarlar = Ayarlar(
         proje=str(veri["proje"]),
-        marka=_marka(veri["marka"]),
-        rakipler=[_marka(r) for r in (veri.get("rakipler") or [])],
+        marka=marka,
+        rakipler=rakipler,
         sorular=sorular,
-        model=veri.get("model", "gemini-3.1-flash-lite"),
+        model=str(veri.get("model", "gemini-3.1-flash-lite")),
         tekrar=tekrar,
         arama=bool(veri.get("arama", False)),
-        bekleme_saniye=float(veri.get("bekleme_saniye", 4.0)),
-        fiyat=Fiyat(**(veri.get("fiyat") or {})),
+        bekleme_saniye=bekleme,
+        fiyat=fiyat,
     )
+    ayarlar.uyarilar = soru_uyarilari(sorular, ayarlar.tum_markalar)
+    return ayarlar

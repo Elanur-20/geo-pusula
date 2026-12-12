@@ -1,6 +1,7 @@
 """Komut satırı arayüzü.
 
     geo-pusula demo                        # API anahtarsız deneme (sahte veri)
+    geo-pusula init  markam.yaml           # açıklamalı yapılandırma şablonu oluştur
     geo-pusula olc   -c config/ornek.yaml  # gerçek ölçüm
     geo-pusula rapor -c config/ornek.yaml  # son ölçümden raporu yeniden üret
 
@@ -20,9 +21,10 @@ from pathlib import Path
 
 from . import __version__
 from .analyzer import analiz_et, normallestir
-from .config import Ayarlar, yukle
+from .config import Ayarlar, YapilandirmaHatasi, yukle
 from .cost import hesapla
 from .report import csv_yaz, html_rapor
+from .sablon import sablon_yaz
 from .storage import Depo
 
 KOK = Path(__file__).resolve().parent.parent  # repo kökü (editable kurulumda); pip kurulumunda anlamsız olabilir
@@ -133,13 +135,36 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--demo", action="store_true", help="Demo ölçümünün raporunu üret")
     r.add_argument("--ac", action="store_true")
 
+    i = alt.add_parser("init", help="Açıklamalı, boş bir yapılandırma dosyası oluştur")
+    i.add_argument(
+        "dosya", nargs="?", default="markam.yaml", help="Oluşturulacak YAML dosyası (varsayılan: markam.yaml)"
+    )
+    i.add_argument("--zorla", action="store_true", help="Dosya varsa üzerine yaz")
+
     for akis in (sys.stdout, sys.stderr):  # Windows konsolunda Türkçe/emoji karakter hatasını önler
         try:
             akis.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
     args = p.parse_args(argv)
-    ayarlar = yukle(args.config) if args.config else _ornek_config_yukle()
+
+    if args.komut == "init":
+        try:
+            yol = sablon_yaz(args.dosya, zorla=args.zorla)
+        except FileExistsError as e:
+            sys.exit(f"✗ {e}")
+        print(f"✓ Şablon oluşturuldu: {yol}")
+        print(f"  Düzenledikten sonra: geo-pusula olc -c {yol}")
+        return
+
+    if getattr(args, "tekrar", None) is not None and args.tekrar < 1:
+        p.error("--tekrar en az 1 olmalı.")
+    try:
+        ayarlar = yukle(args.config) if args.config else _ornek_config_yukle()
+    except (YapilandirmaHatasi, FileNotFoundError) as e:
+        sys.exit(f"✗ Yapılandırma hatası: {e}")
+    for uyari in ayarlar.uyarilar:
+        print(f"⚠ {uyari}", file=sys.stderr)
 
     if args.komut == "demo":
         from .providers.demo import DemoSaglayici
