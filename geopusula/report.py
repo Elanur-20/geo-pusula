@@ -1,0 +1,165 @@
+"""Tek dosyalık, internet bağlantısı gerektirmeyen HTML rapor ve CSV çıktıları üretir."""
+from __future__ import annotations
+
+import csv
+import html
+from pathlib import Path
+
+from .analyzer import Analiz
+from .config import Ayarlar
+from .cost import Maliyet
+
+ANA = "#6C3BF5"; RAKIP = "#9AA4B2"
+
+
+def _y(x: float, d: int = 1) -> str:
+    return f"%{x * 100:.{d}f}".replace(".", ",")
+
+
+def _bar_svg(etiketler: list[str], degerler: list[float], vurgu: str, yuzde: bool = True, gen: int = 560) -> str:
+    satir_h, sol = 34, 130
+    h = satir_h * len(etiketler) + 10
+    enb = max(degerler + [1e-9])
+    parcalar = [f'<svg viewBox="0 0 {sol + gen + 70} {h}" class="grafik" role="img">']
+    for i, (e, v) in enumerate(zip(etiketler, degerler)):
+        y = 6 + i * satir_h
+        w = gen * (v / enb if not yuzde else v)
+        renk = ANA if e == vurgu else RAKIP
+        parcalar.append(f'<text x="{sol - 10}" y="{y + 19}" text-anchor="end" class="et">{html.escape(e)}</text>')
+        parcalar.append(f'<rect x="{sol}" y="{y + 4}" width="{gen}" height="22" rx="5" fill="#EEF0F4"/>')
+        parcalar.append(f'<rect x="{sol}" y="{y + 4}" width="{max(w, 2):.1f}" height="22" rx="5" fill="{renk}"/>')
+        etiket = _y(v) if yuzde else f"{v:.2f}".replace(".", ",")
+        parcalar.append(f'<text x="{sol + max(w, 2) + 8:.1f}" y="{y + 20}" class="deger">{etiket}</text>')
+    parcalar.append("</svg>")
+    return "".join(parcalar)
+
+
+def _sayi(x: float, d: int = 0) -> str:
+    """Türkçe sayı biçimi: 1.234,56"""
+    return f"{x:,.{d}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def _tarih(iso: str) -> str:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(iso).strftime("%d.%m.%Y %H:%M")
+    except ValueError:
+        return iso
+
+
+def _isi(v: float) -> str:
+    # 0 -> açık gri, 1 -> ana renk
+    a = 0.08 + 0.85 * v
+    return f"background: rgba(108,59,245,{a:.2f}); color: {'#fff' if v > 0.5 else '#1d1d2b'}"
+
+
+def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) -> None:
+    ana = ayarlar.marka.ad
+    sirali = sorted(a.markalar, key=lambda x: x.gorunurluk, reverse=True)
+    benim = next(x for x in a.markalar if x.ad == ana)
+    sira_metni = f"{benim.ortalama_sira:.1f}".replace(".", ",") if benim.ortalama_sira else "—"
+    demo = bool(olcum.get("demo"))
+    mod = "Google aramalı (güncel web)" if olcum["arama"] else "Model bilgisi (arama kapalı)"
+
+    matris_bas = "".join(f"<th>{html.escape(x.ad)}</th>" for x in a.markalar)
+    matris_satir = "".join(
+        f"<tr><td class='soru'>{html.escape(s)}</td>" +
+        "".join(f"<td style='{_isi(v)}'>{_y(v, 0)}</td>" for v in d.values()) + "</tr>"
+        for s, d in a.soru_matrisi.items())
+    kaynak_satir = "".join(f"<tr><td>{html.escape(d)}</td><td>{n}</td></tr>" for d, n in a.kaynak_alanlari) or \
+        "<tr><td colspan=2>Arama kapalı olduğu için kaynak bilgisi yok.</td></tr>"
+    marka_satir = "".join(
+        f"<tr class='{'ben' if x.ad == ana else ''}'><td>{html.escape(x.ad)}</td><td>{_y(x.gorunurluk)}</td>"
+        f"<td>{(f'{x.ortalama_sira:.1f}'.replace('.', ',')) if x.ortalama_sira else '—'}</td><td>{_y(x.ilk_sirada)}</td>"
+        f"<td>{_y(x.ses_payi)}</td><td>{x.gecis_sayisi}</td><td>{x.kaynak_gosterilme if olcum['arama'] else '—'}</td></tr>"
+        for x in sirali)
+    ornek = "".join(f"<details><summary>{html.escape(o['soru'])}</summary><pre>{html.escape(o['metin'])}</pre></details>"
+                    for o in a.ornek_cevaplar)
+    uyari = ("<div class='demo'>⚠ DEMO VERİSİ — Bu rapor sahte cevaplarla üretilmiştir. Sonuçlar gerçek değildir, "
+             "hiçbir yerde ölçüm sonucu olarak kullanılamaz.</div>") if demo else ""
+
+    sayfa = f"""<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEO Pusula — {html.escape(ayarlar.proje)}</title>
+<style>
+:root {{ --ana:{ANA}; --koyu:#1d1d2b; --gri:#667085; }}
+* {{ box-sizing:border-box }} body {{ margin:0; font-family: "Segoe UI", system-ui, sans-serif; color:var(--koyu); background:#F6F7FB }}
+header {{ background: linear-gradient(120deg,#6C3BF5,#2E9BFF); color:#fff; padding:36px 48px }}
+header h1 {{ margin:0 0 6px; font-size:28px }} header p {{ margin:0; opacity:.9 }}
+main {{ max-width:1100px; margin:0 auto; padding:28px 24px 60px }}
+.kartlar {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin:-50px 0 24px }}
+.kart {{ background:#fff; border-radius:14px; padding:18px 20px; box-shadow:0 6px 20px rgba(30,30,60,.08) }}
+.kart .b {{ font-size:13px; color:var(--gri) }} .kart .d {{ font-size:30px; font-weight:700; margin-top:4px }}
+.kart .d.ana {{ color:var(--ana) }}
+section {{ background:#fff; border-radius:14px; padding:22px 26px; margin-bottom:20px; box-shadow:0 2px 10px rgba(30,30,60,.05) }}
+h2 {{ margin:0 0 14px; font-size:19px }} .not {{ color:var(--gri); font-size:13px }}
+table {{ width:100%; border-collapse:collapse; font-size:14px }} th,td {{ padding:8px 10px; border-bottom:1px solid #EEF0F4; text-align:center }}
+th {{ background:#F3F0FF; font-weight:600 }} td.soru, th:first-child, td:first-child {{ text-align:left }}
+tr.ben td {{ background:#F3F0FF; font-weight:600 }}
+.grafik {{ width:100%; height:auto }} .et {{ font-size:13px; fill:#1d1d2b }} .deger {{ font-size:13px; fill:#475467; font-weight:600 }}
+.demo {{ background:#FFF4D6; border:2px solid #F5B400; color:#7A5200; padding:14px 18px; border-radius:12px; font-weight:600; margin-bottom:18px }}
+details {{ margin:6px 0 }} pre {{ white-space:pre-wrap; background:#F6F7FB; padding:12px; border-radius:8px; font-size:13px }}
+.iki {{ display:grid; grid-template-columns:1fr 1fr; gap:20px }} @media (max-width:800px) {{ .iki {{ grid-template-columns:1fr }} }}
+footer {{ text-align:center; color:var(--gri); font-size:12px; padding:20px }}
+</style></head><body>
+<header><h1>GEO Pusula · {html.escape(ayarlar.proje)}</h1>
+<p>Yapay zekâ cevaplarında marka görünürlüğü · {_tarih(olcum['baslangic'])} · {html.escape(olcum['model'])} · {mod}</p></header>
+<main>
+<div class="kartlar">
+  <div class="kart"><div class="b">{html.escape(ana)} görünürlüğü</div><div class="d ana">{_y(benim.gorunurluk)}</div></div>
+  <div class="kart"><div class="b">Ortalama sıra (anıldığında)</div><div class="d">{sira_metni}</div></div>
+  <div class="kart"><div class="b">Ses payı</div><div class="d">{_y(benim.ses_payi)}</div></div>
+  <div class="kart"><div class="b">Toplam cevap</div><div class="d">{a.toplam_cevap}</div></div>
+</div>
+{uyari}
+<section><h2>Marka görünürlüğü</h2>
+<p class="not">Markanın en az bir kez anıldığı cevapların oranı. {len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar.</p>
+{_bar_svg([x.ad for x in sirali], [x.gorunurluk for x in sirali], ana)}</section>
+<div class="iki">
+<section><h2>Ses payı</h2><p class="not">Tüm marka anılmaları içindeki pay.</p>
+{_bar_svg([x.ad for x in sorted(a.markalar, key=lambda x: x.ses_payi, reverse=True)], [x.ses_payi for x in sorted(a.markalar, key=lambda x: x.ses_payi, reverse=True)], ana, gen=260)}</section>
+<section><h2>İlk sırada anılma</h2><p class="not">Cevapta ilk sayılan marka olma oranı.</p>
+{_bar_svg([x.ad for x in sorted(a.markalar, key=lambda x: x.ilk_sirada, reverse=True)], [x.ilk_sirada for x in sorted(a.markalar, key=lambda x: x.ilk_sirada, reverse=True)], ana, gen=260)}</section>
+</div>
+<section><h2>Özet tablo</h2>
+<table><tr><th>Marka</th><th>Görünürlük</th><th>Ort. sıra</th><th>İlk sırada</th><th>Ses payı</th><th>Geçiş</th><th>Sitesi kaynak gösterildi</th></tr>{marka_satir}</table>
+<p class="not">Hiçbir markanın geçmediği cevap sayısı: {a.hic_marka_yok}</p></section>
+<section><h2>Soru bazında görünürlük</h2>
+<p class="not">Her hücre, o soruya verilen cevapların yüzde kaçında markanın geçtiğini gösterir.</p>
+<table><tr><th>Soru</th>{matris_bas}</tr>{matris_satir}</table></section>
+<div class="iki">
+<section><h2>En çok kaynak gösterilen siteler</h2><table><tr><th>Alan adı</th><th>Cevap sayısı</th></tr>{kaynak_satir}</table></section>
+<section><h2>Maliyet ve kullanım</h2><table>
+<tr><td>Girdi / çıktı token</td><td>{_sayi(a.girdi_token)} / {_sayi(a.cikti_token)}</td></tr>
+<tr><td>Google arama sorgusu</td><td>{a.arama_sorgusu}</td></tr>
+<tr><td>Ortalama cevap süresi</td><td>{_sayi(a.ort_sure_ms / 1000, 1)} sn</td></tr>
+<tr><td>Token maliyeti (ücretli katman fiyatıyla)</td><td>{_sayi(m.token_usd, 4)} $</td></tr>
+<tr><td>Arama maliyeti (kota düşülmeden)</td><td>{_sayi(m.arama_usd, 4)} $</td></tr>
+<tr><td><b>Sorgu başına maliyet</b></td><td><b>{_sayi(m.sorgu_basi_usd, 5)} $</b></td></tr>
+<tr><td>Aylık 5.000 ücretsiz arama düşülünce toplam</td><td>{_sayi(m.ucretsiz_aramayla_usd, 4)} $</td></tr>
+</table><p class="not">Ücretsiz katmanda (arama kapalı) token ücreti alınmaz; tablo ücretli katman fiyatlarıyla hesaplanmıştır.</p></section>
+</div>
+<section><h2>Örnek cevaplar</h2><p class='not'>Her sorunun ilk cevabı. Tamamı olcumler.db dosyasındadır.</p>{ornek}</section>
+<section><h2>Yöntem ve sınırlılıklar</h2><ul class="not">
+<li>Her soru {ayarlar.tekrar} kez sorulmuştur; yapay zekâ cevapları her seferinde değişebildiği için sonuçlar oran olarak verilir.</li>
+<li>Marka eşleştirme Türkçe karakterleri sadeleştirerek yapılır (NIKE = Nike = nıke). Ek almış biçimler ("Nike'ın") eşleşir; kesme işaretsiz ekler ("Nikeler") eşleşmez.</li>
+<li>Ortalama sıra, markanın cevapta kaçıncı anılan marka olduğudur (1 = ilk).</li>
+<li>Model bilgisi modunda cevaplar modelin eğitim verisine, aramalı modda güncel Google sonuçlarına dayanır.</li>
+</ul></section>
+</main><footer>GEO Pusula ile üretildi · Ölçüm no {olcum['id']}</footer></body></html>"""
+    yol.write_text(sayfa, encoding="utf-8")
+
+
+def csv_yaz(a: Analiz, klasor: Path) -> None:
+    with open(klasor / "marka_ozeti.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f, delimiter=";")
+        w.writerow(["marka", "gorunurluk", "ortalama_sira", "ilk_sirada", "ses_payi", "gecis_sayisi", "kaynak_gosterilme"])
+        for x in a.markalar:
+            w.writerow([x.ad, f"{x.gorunurluk:.4f}", f"{x.ortalama_sira:.2f}" if x.ortalama_sira else "",
+                        f"{x.ilk_sirada:.4f}", f"{x.ses_payi:.4f}", x.gecis_sayisi, x.kaynak_gosterilme])
+    with open(klasor / "soru_matrisi.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f, delimiter=";")
+        markalar = [x.ad for x in a.markalar]
+        w.writerow(["soru", *markalar])
+        for s, d in a.soru_matrisi.items():
+            w.writerow([s, *[f"{d[mk]:.4f}" for mk in markalar]])

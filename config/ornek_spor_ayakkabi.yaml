@@ -1,0 +1,49 @@
+# GEO Pusula örnek yapılandırması: spor ayakkabı kategorisi
+# Kendi ölçümün için bu dosyayı kopyala ve değiştir.
+
+proje: Spor Ayakkabı Örneği
+
+# Görünürlüğünü ölçtüğün marka (müşterin)
+marka:
+  ad: Lescon
+  takma_adlar: []            # Cevapta geçebilecek başka yazımlar
+  alan_adi: lescon.com.tr    # Sitesi kaynak olarak gösteriliyor mu? (aramalı modda)
+
+# Karşılaştırılacak rakipler
+rakipler:
+  - ad: Kinetix
+    alan_adi: kinetix.com.tr
+  - ad: Nike
+    alan_adi: nike.com
+  - ad: Adidas
+    alan_adi: adidas.com.tr
+  - ad: Skechers
+    alan_adi: skechers.com.tr
+  - ad: Hummel
+    alan_adi: hummel.com.tr
+
+# Tüketicinin yapay zekâya soracağı KATEGORİ soruları.
+# Marka adı geçen sorular kullanma: görünürlük yapay olarak yükselir.
+sorular:
+  - Türkiye'de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?
+  - Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?
+  - 2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?
+  - Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?
+  - Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?
+  - Spor salonunda kullanmak için hangi marka ayakkabı alınır?
+  - Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?
+  - Hafif ve rahat spor ayakkabı markaları önerir misin?
+  - Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?
+  - Fiyat performans açısından en iyi spor ayakkabı markası hangisi?
+
+model: gemini-3.1-flash-lite   # Ücretsiz katmanda kullanılabilen en ucuz model
+tekrar: 3                      # Her soru kaç kez sorulsun (cevaplar değişkendir)
+arama: false                   # true: Google aramalı cevap (faturalandırma gerekir)
+bekleme_saniye: 4              # İstekler arası bekleme (ücretsiz katman hız sınırı için)
+
+# Maliyet hesabı için birim fiyatlar (USD) — Gemini API fiyat sayfası, Aralık 2026
+fiyat:
+  girdi_1m_token: 0.25
+  cikti_1m_token: 1.50
+  arama_1000_sorgu: 14.0
+  aylik_ucretsiz_arama: 5000
