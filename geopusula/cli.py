@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import __version__
 from .analyzer import analiz_et, normallestir
-from .config import Ayarlar, YapilandirmaHatasi, yukle
+from .config import Ayarlar, YapilandirmaHatasi, config_ozeti, yukle
 from .cost import Tahmin, hesapla, tahmin_et, tek_cevap_maliyeti
 from .report import csv_yaz, html_rapor
 from .sablon import sablon_yaz
@@ -82,9 +82,38 @@ def _klasor(ayarlar: Ayarlar, demo: bool) -> Path:
 @dataclass
 class OlcumSonucu:
     klasor: Path
+    olcum_id: int
     durum: str  # tamam | yarim
     yapilan: int
     harcanan_usd: float
+
+
+def _tum_isler(ayarlar: Ayarlar) -> list[tuple[str, int]]:
+    return [(soru, t) for soru in ayarlar.sorular for t in range(1, ayarlar.tekrar + 1)]
+
+
+def _devam_bul(ayarlar: Ayarlar) -> tuple[int, list[tuple[str, int]]]:
+    """Aynı config özetine sahip son yarım ölçümü ve eksik (soru, tekrar_no) çiftlerini bulur."""
+    db = _klasor(ayarlar, demo=False) / "olcumler.db"
+    if not db.exists():
+        sys.exit("Devam edilecek yarım ölçüm yok: bu proje için hiç ölçüm yapılmamış.")
+    depo = Depo(db)
+    try:
+        olcum = depo.son_yarim_olcum(config_ozeti(ayarlar))
+        if not olcum:
+            sys.exit(
+                "Devam edilecek yarım ölçüm yok. (Soru listesi ya da markalar değiştiyse eski ölçüm "
+                "bu yapılandırmayla eşleşmez.)"
+            )
+        if olcum["model"] != ayarlar.model or bool(olcum["arama"]) != ayarlar.arama:
+            sys.exit(
+                f"Yarım ölçüm #{olcum['id']} farklı ayarlarla başlamış (model: {olcum['model']}, "
+                f"arama: {'açık' if olcum['arama'] else 'kapalı'}). Aynı ayarlarla devam edin."
+            )
+        cevaplanan = depo.cevaplanan(olcum["id"])
+    finally:
+        depo.kapat()
+    return olcum["id"], [is_ for is_ in _tum_isler(ayarlar) if is_ not in cevaplanan]
 
 
 def _olc(
@@ -94,16 +123,32 @@ def _olc(
     bekleme: float,
     butce_usd: float | None = None,
     tahmini_sorgu_usd: float = 0.0,
+    devam: tuple[int, list[tuple[str, int]]] | None = None,
 ) -> OlcumSonucu:
     """Soruları sorar ve her cevabı hemen kaydeder.
 
+    `devam` verilirse (ölçüm no, eksik çiftler) yeni ölçüm açılmaz; yalnız eksikler sorulur.
     Bütçe verilirse bir sonraki sorgunun tahmini maliyeti sınırı aşacaksa ölçüm durur ve 'yarim' işaretlenir.
+    Bütçe bu çalıştırmada harcanan tutara uygulanır.
     Ctrl+C ya da beklenmeyen bir hata da ölçümü 'yarim' bırakır (o ana kadarki cevaplar kayıtlıdır).
     """
     klasor = _klasor(ayarlar, demo)
     depo = Depo(klasor / "olcumler.db")
-    oid = depo.olcum_baslat(saglayici.ad, ayarlar.model if not demo else "demo", ayarlar.arama, demo)
-    toplam = len(ayarlar.sorular) * ayarlar.tekrar
+    if devam:
+        oid, isler = devam
+        depo.durum_yaz(oid, "suruyor")
+        print(f"→ Ölçüm #{oid} sürdürülüyor: {len(isler)} eksik sorgu.")
+    else:
+        oid = depo.olcum_baslat(
+            saglayici.ad,
+            ayarlar.model if not demo else "demo",
+            ayarlar.arama,
+            demo,
+            proje=ayarlar.proje,
+            config_ozet=config_ozeti(ayarlar),
+        )
+        isler = _tum_isler(ayarlar)
+    toplam = len(isler)
     arama = "açık" if ayarlar.arama else "kapalı"
     print(
         f"→ {toplam} sorgu yapılacak ({len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar). "
@@ -114,26 +159,26 @@ def _olc(
     yapilan, harcanan = 0, 0.0
     durum = "yarim"
     try:
-        for soru in ayarlar.sorular:
-            for t in range(1, ayarlar.tekrar + 1):
-                if butce_usd is not None:
-                    # İlk cevaplardan sonra gerçek ortalama, öncesinde tahmin kullanılır.
-                    sonraki = max(tahmini_sorgu_usd, harcanan / yapilan) if yapilan else tahmini_sorgu_usd
-                    if harcanan + sonraki > butce_usd:
-                        print(
-                            f"\n■ Bütçe sınırına gelindi: {yapilan}/{toplam} sorgu yapıldı, "
-                            f"{harcanan:.4f} $ harcandı (sınır {butce_usd:.4f} $). Ölçüm 'yarım' olarak kaydedildi."
-                        )
-                        return OlcumSonucu(klasor, "yarim", yapilan, harcanan)
-                yapilan += 1
-                print(f"  [{yapilan}/{toplam}] {soru[:70]}")
-                cevap = saglayici.sor(soru)
-                depo.cevap_ekle(oid, soru, t, cevap)
-                harcanan += tek_cevap_maliyeti(cevap, ayarlar.fiyat)
-                if bekleme and yapilan < toplam:
-                    time.sleep(bekleme)
+        for soru, t in isler:
+            if butce_usd is not None:
+                # İlk cevaplardan sonra gerçek ortalama, öncesinde tahmin kullanılır.
+                sonraki = max(tahmini_sorgu_usd, harcanan / yapilan) if yapilan else tahmini_sorgu_usd
+                if harcanan + sonraki > butce_usd:
+                    print(
+                        f"\n■ Bütçe sınırına gelindi: {yapilan}/{toplam} sorgu yapıldı, "
+                        f"{harcanan:.4f} $ harcandı (sınır {butce_usd:.4f} $). Ölçüm 'yarım' olarak kaydedildi.\n"
+                        f"  Kalanı için: geo-pusula olc -c <config> --devam"
+                    )
+                    return OlcumSonucu(klasor, oid, "yarim", yapilan, harcanan)
+            yapilan += 1
+            print(f"  [{yapilan}/{toplam}] {soru[:70]}")
+            cevap = saglayici.sor(soru)
+            depo.cevap_ekle(oid, soru, t, cevap)
+            harcanan += tek_cevap_maliyeti(cevap, ayarlar.fiyat)
+            if bekleme and yapilan < toplam:
+                time.sleep(bekleme)
         durum = "tamam"
-        return OlcumSonucu(klasor, durum, yapilan, harcanan)
+        return OlcumSonucu(klasor, oid, durum, yapilan, harcanan)
     finally:
         depo.durum_yaz(oid, durum)
         depo.kapat()
@@ -162,7 +207,11 @@ def _tahmin(ayarlar: Ayarlar, sorgu_sayisi: int) -> Tahmin:
 def _tahmin_yazdir(t: Tahmin, ayarlar: Ayarlar) -> None:
     f = ayarlar.fiyat
     print(f"Tahmini maliyet ({ayarlar.model}, arama {'açık' if ayarlar.arama else 'kapalı'})")
-    print(f"  Sorgu sayısı          : {t.sorgu_sayisi} ({len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar)")
+    tam = len(ayarlar.sorular) * ayarlar.tekrar
+    aciklama = f"{len(ayarlar.sorular)} soru × {ayarlar.tekrar} tekrar"
+    if t.sorgu_sayisi != tam:
+        aciklama = f"{tam} sorgunun eksik kalanı"
+    print(f"  Sorgu sayısı          : {t.sorgu_sayisi} ({aciklama})")
     print(f"  Tahmini token         : {t.girdi_token:,} girdi / {t.cikti_token:,} çıktı".replace(",", "."))
     print(f"  Token maliyeti        : {t.token_usd:.4f} $")
     print(f"  Tahmini arama         : {t.arama_sayisi:.0f} → {t.arama_usd:.4f} $")
@@ -173,20 +222,23 @@ def _tahmin_yazdir(t: Tahmin, ayarlar: Ayarlar) -> None:
     print(f"  Dayanak: {t.kaynak}. Gerçek maliyet farklı olabilir.")
 
 
-def _rapor(ayarlar: Ayarlar, demo: bool, ac: bool) -> Path:
+def _rapor(ayarlar: Ayarlar, demo: bool, ac: bool, olcum_id: int | None = None) -> Path:
     klasor = _klasor(ayarlar, demo)
     depo = Depo(klasor / "olcumler.db")
-    olcum = depo.son_olcum()
+    olcum = depo.olcum(olcum_id) if olcum_id is not None else depo.son_olcum()
     if not olcum:
         sys.exit("Bu proje için kayıtlı ölçüm yok. Önce 'olc' komutunu çalıştırın.")
     a = analiz_et(ayarlar, depo.cevaplar(olcum["id"]))
     depo.kapat()
     m = hesapla(a, ayarlar.fiyat)
     yol = klasor / "rapor.html"
+    olcum["beklenen"] = len(ayarlar.sorular) * ayarlar.tekrar
     html_rapor(ayarlar, a, m, olcum, yol)
     csv_yaz(a, klasor)
     benim = next(x for x in a.markalar if x.ad == ayarlar.marka.ad)
     print(f"\n✓ Rapor: {yol}")
+    if olcum.get("durum", "tamam") != "tamam":
+        print(f"  ⚠ Ölçüm tamamlanmadı: {a.toplam_cevap}/{olcum['beklenen']} cevap. Sürdürmek için: --devam")
     print(
         f"  {ayarlar.marka.ad} görünürlüğü: %{benim.gorunurluk * 100:.1f} · ses payı: %{benim.ses_payi * 100:.1f} · "
         f"sorgu başı maliyet: {m.sorgu_basi_usd:.5f} $"
@@ -211,6 +263,7 @@ def main(argv: list[str] | None = None) -> None:
     o.add_argument("--model", help="Yapılandırmadaki modeli geçersiz kıl")
     o.add_argument("--tekrar", type=int, help="Yapılandırmadaki tekrar sayısını geçersiz kıl")
     o.add_argument("--ac", action="store_true")
+    o.add_argument("--devam", action="store_true", help="Aynı yapılandırmanın son yarım ölçümünü tamamla")
     o.add_argument("--dry-run", action="store_true", help="API çağırmadan tahmini sorgu sayısı ve maliyeti göster")
     o.add_argument("--max-maliyet", type=float, metavar="USD", help="Bu tutara gelince ölçümü durdur (config'i ezer)")
     o.add_argument("--evet", action="store_true", help=f"{ONAY_ESIGI_USD:.0f} $ üzeri tahminde onay sorma")
@@ -267,8 +320,11 @@ def main(argv: list[str] | None = None) -> None:
         if args.tekrar:
             ayarlar.tekrar = args.tekrar
         butce = args.max_maliyet if args.max_maliyet is not None else ayarlar.max_maliyet_usd
-        tahmin = _tahmin(ayarlar, len(ayarlar.sorular) * ayarlar.tekrar)
+        devam = _devam_bul(ayarlar) if args.devam else None
+        tahmin = _tahmin(ayarlar, len(devam[1]) if devam else len(ayarlar.sorular) * ayarlar.tekrar)
         if args.dry_run:
+            if devam:
+                print(f"Yarım ölçüm #{devam[0]}: {len(devam[1])} eksik sorgu.")
             _tahmin_yazdir(tahmin, ayarlar)
             if butce is not None:
                 print(
@@ -284,17 +340,21 @@ def main(argv: list[str] | None = None) -> None:
 
         saglayici = GeminiSaglayici(ayarlar.model, arama=ayarlar.arama)
         try:
-            _olc(
+            sonuc = _olc(
                 ayarlar,
                 saglayici,
                 demo=False,
                 bekleme=ayarlar.bekleme_saniye,
                 butce_usd=butce,
                 tahmini_sorgu_usd=tahmin.sorgu_basi_usd,
+                devam=devam,
             )
         except KeyboardInterrupt:
-            sys.exit("\n■ Ölçüm durduruldu. O ana kadarki cevaplar kaydedildi; ölçüm 'yarım' olarak işaretlendi.")
-        _rapor(ayarlar, demo=False, ac=args.ac)
+            sys.exit(
+                "\n■ Ölçüm durduruldu. O ana kadarki cevaplar kaydedildi; ölçüm 'yarım' olarak işaretlendi.\n"
+                "  Kaldığı yerden sürdürmek için: --devam"
+            )
+        _rapor(ayarlar, demo=False, ac=args.ac, olcum_id=sonuc.olcum_id)
     else:
         _rapor(ayarlar, demo=args.demo, ac=args.ac)
 

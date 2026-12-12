@@ -38,9 +38,11 @@ CREATE TABLE IF NOT EXISTS cevap (
 # Eski ölçümler 'tamam' sayılır.
 EK_SUTUNLAR = [
     ("olcum", "durum", "TEXT DEFAULT 'tamam'"),  # suruyor | yarim | tamam
+    ("olcum", "proje", "TEXT"),
+    ("olcum", "config_ozet", "TEXT"),  # soru listesi + markaların SHA-256 özeti (devam ve trend için)
 ]
 
-OLCUM_ALANLARI = ["id", "baslangic", "saglayici", "model", "arama", "demo", "durum"]
+OLCUM_ALANLARI = ["id", "baslangic", "saglayici", "model", "arama", "demo", "durum", "proje", "config_ozet"]
 
 
 class Depo:
@@ -57,10 +59,28 @@ class Depo:
                 self.db.execute(f"ALTER TABLE {tablo} ADD COLUMN {sutun} {tanim}")
         self.db.commit()
 
-    def olcum_baslat(self, saglayici: str, model: str, arama: bool, demo: bool) -> int:
+    def olcum_baslat(
+        self,
+        saglayici: str,
+        model: str,
+        arama: bool,
+        demo: bool,
+        proje: str | None = None,
+        config_ozet: str | None = None,
+    ) -> int:
         cur = self.db.execute(
-            "INSERT INTO olcum (baslangic, saglayici, model, arama, demo, durum) VALUES (?,?,?,?,?,?)",
-            (datetime.now().isoformat(timespec="seconds"), saglayici, model, int(arama), int(demo), "suruyor"),
+            "INSERT INTO olcum (baslangic, saglayici, model, arama, demo, durum, proje, config_ozet)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (
+                datetime.now().isoformat(timespec="seconds"),
+                saglayici,
+                model,
+                int(arama),
+                int(demo),
+                "suruyor",
+                proje,
+                config_ozet,
+            ),
         )
         self.db.commit()
         return cur.lastrowid
@@ -111,6 +131,23 @@ class Depo:
             ),
         )
         self.db.commit()
+
+    def olcum(self, olcum_id: int) -> dict | None:
+        row = self.db.execute(f"SELECT {', '.join(OLCUM_ALANLARI)} FROM olcum WHERE id=?", (olcum_id,)).fetchone()
+        return dict(zip(OLCUM_ALANLARI, row, strict=True)) if row else None
+
+    def son_yarim_olcum(self, config_ozet: str, demo: bool = False) -> dict | None:
+        """Aynı yapılandırma özetine sahip son 'yarim' ölçüm."""
+        row = self.db.execute(
+            f"SELECT {', '.join(OLCUM_ALANLARI)} FROM olcum WHERE durum='yarim' AND config_ozet=? AND demo=?"
+            " ORDER BY id DESC LIMIT 1",
+            (config_ozet, int(demo)),
+        ).fetchone()
+        return dict(zip(OLCUM_ALANLARI, row, strict=True)) if row else None
+
+    def cevaplanan(self, olcum_id: int) -> set[tuple[str, int]]:
+        """Ölçümde zaten cevabı olan (soru, tekrar_no) çiftleri."""
+        return {(s, t) for s, t in self.db.execute("SELECT soru, tekrar_no FROM cevap WHERE olcum_id=?", (olcum_id,))}
 
     def son_olcum(self) -> dict | None:
         row = self.db.execute(f"SELECT {', '.join(OLCUM_ALANLARI)} FROM olcum ORDER BY id DESC LIMIT 1").fetchone()

@@ -163,6 +163,13 @@ def html_rapor(ayarlar: Ayarlar, a: Analiz, m: Maliyet, olcum: dict, yol: Path) 
         if demo
         else ""
     )
+    if olcum.get("durum", "tamam") != "tamam":
+        beklenen = olcum.get("beklenen") or a.toplam_cevap
+        uyari += (
+            f"<div class='demo yarim'>⚠ Bu ölçüm tamamlanmadı: {a.toplam_cevap}/{beklenen} cevap. "
+            "Sonuçlar eksik veriye dayanır; tamamlamak için "
+            "<code>geo-pusula olc -c &lt;config&gt; --devam</code>.</div>"
+        )
 
     sayfa = f"""<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

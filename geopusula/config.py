@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -118,6 +120,19 @@ def soru_uyarilari(sorular: list[str], markalar: list[Marka]) -> list[str]:
                 f"Bu soru marka adı içeriyor ({', '.join(gecenler)}), görünürlük yapay olarak yükselir: {soru}"
             )
     return uyarilar
+
+
+def config_ozeti(ayarlar: Ayarlar) -> str:
+    """Soru listesi ve markaların SHA-256 özeti.
+
+    Aynı özete sahip ölçümler karşılaştırılabilir: yarım ölçüme devam ve trend bunu kullanır.
+    Model, mod ve tekrar sayısı özete girmez; onlar ölçüm kaydında ayrıca tutulur.
+    """
+    veri = {
+        "sorular": ayarlar.sorular,
+        "markalar": [[m.ad, *sorted(m.takma_adlar)] for m in ayarlar.tum_markalar],
+    }
+    return hashlib.sha256(json.dumps(veri, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def yukle(yol: str | Path) -> Ayarlar:
