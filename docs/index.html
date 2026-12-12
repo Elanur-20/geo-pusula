@@ -1,0 +1,189 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEO Pusula — Spor Ayakkabı Örneği</title>
+<style>
+:root { --ana:#6C3BF5; --koyu:#1d1d2b; --gri:#667085; }
+* { box-sizing:border-box }
+body { margin:0; font-family: "Segoe UI", system-ui, sans-serif; color:var(--koyu); background:#F6F7FB }
+header { background: linear-gradient(120deg,#6C3BF5,#2E9BFF); color:#fff; padding:36px 48px }
+header h1 { margin:0 0 6px; font-size:28px } header p { margin:0; opacity:.9 }
+main { max-width:1100px; margin:0 auto; padding:28px 24px 60px }
+.kartlar { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin:-50px 0 24px }
+.kart { background:#fff; border-radius:14px; padding:18px 20px; box-shadow:0 6px 20px rgba(30,30,60,.08) }
+.kart .b { font-size:13px; color:var(--gri) } .kart .d { font-size:30px; font-weight:700; margin-top:4px }
+.kart .d.ana { color:var(--ana) } .kart .ga { font-size:14px; font-weight:600; color:var(--gri) }
+section { background:#fff; border-radius:14px; padding:22px 26px; margin-bottom:20px;
+  box-shadow:0 2px 10px rgba(30,30,60,.05) }
+h2 { margin:0 0 14px; font-size:19px } .not { color:var(--gri); font-size:13px }
+table { width:100%; border-collapse:collapse; font-size:14px }
+th,td { padding:8px 10px; border-bottom:1px solid #EEF0F4; text-align:center }
+th { background:#F3F0FF; font-weight:600 } td.soru, th:first-child, td:first-child { text-align:left }
+tr.ben td { background:#F3F0FF; font-weight:600 }
+.grafik { width:100%; height:auto } .et { font-size:13px; fill:#1d1d2b }
+.deger { font-size:13px; fill:#475467; font-weight:600 }
+.demo { background:#FFF4D6; border:2px solid #F5B400; color:#7A5200; padding:14px 18px; border-radius:12px;
+  font-weight:600; margin-bottom:18px }
+details { margin:6px 0 }
+pre { white-space:pre-wrap; background:#F6F7FB; padding:12px; border-radius:8px; font-size:13px }
+.iki { display:grid; grid-template-columns:1fr 1fr; gap:20px }
+@media (max-width:800px) { .iki { grid-template-columns:1fr } }
+footer { text-align:center; color:var(--gri); font-size:12px; padding:20px }
+.kunye { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 18px; margin:0 }
+.kunye dt { font-size:12px; color:var(--gri) } .kunye dd { margin:2px 0 0; font-weight:600; font-size:14px }
+mark { background:#E4E7EC; color:inherit; padding:0 2px; border-radius:3px }
+mark.ben { background:#E2D8FF; outline:1px solid var(--ana) }
+@media print {
+  body { background:#fff; color:#000 }
+  header { background:none; color:#000; border-bottom:2px solid #000; padding:12px 0 }
+  main { max-width:none; padding:12px 0 }
+  .kartlar { margin:12px 0 }
+  .kart, section { box-shadow:none; border:1px solid #999; break-inside:avoid }
+  .kart .d.ana, .kart .ga { color:#000 }
+  td.isi { background:none !important; color:#000 !important }
+  td.isi.yuksek { font-weight:700; text-decoration:underline }
+  .demo { background:none; border:2px solid #000; color:#000 }
+  mark, mark.ben { background:none; outline:none; text-decoration:underline; font-weight:700 }
+  details > pre { display:block }
+}
+</style></head><body>
+<header><h1>GEO Pusula · Spor Ayakkabı Örneği</h1>
+<p>Yapay zekâ cevaplarında marka görünürlüğü · 10.12.2026 21:48 · gemini-3.1-flash-lite · Model bilgisi (arama kapalı)</p></header>
+<main>
+<div class="kartlar">
+  <div class="kart"><div class="b">Lescon görünürlüğü</div>
+<div class="d ana">%13,3
+<span class="ga">(%5,3–29,7)</span></div></div>
+  <div class="kart"><div class="b">Ortalama sıra (anıldığında)</div><div class="d">1,0</div></div>
+  <div class="kart"><div class="b">Ses payı</div><div class="d">%6,8</div></div>
+  <div class="kart"><div class="b">Toplam cevap</div><div class="d">30</div></div>
+</div>
+
+<section><h2>Ölçüm künyesi</h2><dl class="kunye"><div><dt>Sağlayıcı</dt><dd>gemini</dd></div><div><dt>Model</dt><dd>gemini-3.1-flash-lite</dd></div><div><dt>Mod</dt><dd>Arama kapalı (model bilgisi)</dd></div><div><dt>Tarih-saat</dt><dd>10.12.2026 21:48</dd></div><div><dt>Soru × tekrar</dt><dd>10 × 3</dd></div><div><dt>Toplam cevap</dt><dd>30</dd></div><div><dt>GEO Pusula sürümü</dt><dd>bilinmiyor (eski ölçüm)</dd></div></dl></section>
+<section><h2>Marka görünürlüğü</h2>
+<p class="not">Markanın en az bir kez anıldığı cevapların oranı.
+10 soru × 3 tekrar.</p>
+<svg viewBox="0 0 760 214" class="grafik" role="img"><text x="120" y="25" text-anchor="end" class="et">Adidas</text><rect x="130" y="10" width="560" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="10" width="298.7" height="22" rx="5" fill="#9AA4B2"/><g class="hata" stroke="#1d1d2b" stroke-width="1.5"><line x1="332.4" y1="21" x2="520.7" y2="21"/><line x1="332.4" y1="15" x2="332.4" y2="27"/><line x1="520.7" y1="15" x2="520.7" y2="27"/></g><text x="528.7" y="26" class="deger">%53,3</text><text x="120" y="59" text-anchor="end" class="et">Skechers</text><rect x="130" y="44" width="560" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="44" width="298.7" height="22" rx="5" fill="#9AA4B2"/><g class="hata" stroke="#1d1d2b" stroke-width="1.5"><line x1="332.4" y1="55" x2="520.7" y2="55"/><line x1="332.4" y1="49" x2="332.4" y2="61"/><line x1="520.7" y1="49" x2="520.7" y2="61"/></g><text x="528.7" y="60" class="deger">%53,3</text><text x="120" y="93" text-anchor="end" class="et">Nike</text><rect x="130" y="78" width="560" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="78" width="224.0" height="22" rx="5" fill="#9AA4B2"/><g class="hata" stroke="#1d1d2b" stroke-width="1.5"><line x1="267.7" y1="89" x2="453.0" y2="89"/><line x1="267.7" y1="83" x2="267.7" y2="95"/><line x1="453.0" y1="83" x2="453.0" y2="95"/></g><text x="461.0" y="94" class="deger">%40,0</text><text x="120" y="127" text-anchor="end" class="et">Kinetix</text><rect x="130" y="112" width="560" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="112" width="112.0" height="22" rx="5" fill="#9AA4B2"/><g class="hata" stroke="#1d1d2b" stroke-width="1.5"><line x1="183.2" y1="123" x2="338.9" y2="123"/><line x1="183.2" y1="117" x2="183.2" y2="129"/><line x1="338.9" y1="117" x2="338.9" y2="129"/></g><text x="346.9" y="128" class="deger">%20,0</text><text x="120" y="161" text-anchor="end" class="et">Hummel</text><rect x="130" y="146" width="560" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="146" width="93.3" height="22" rx="5" fill="#9AA4B2"/><g class="hata" stroke="#1d1d2b" stroke-width="1.5"><line x1="171.1" y1="157" x2="318.0" y2="157"/><line x1="171.1" y1="151" x2="171.1" y2="163"/><line x1="318.0" y1="151" x2="318.0" y2="163"/></g><text x="326.0" y="162" class="deger">%16,7</text><text x="120" y="195" text-anchor="end" class="et">Lescon</text><rect x="130" y="180" width="560" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="180" width="74.7" height="22" rx="5" fill="#6C3BF5"/><g class="hata" stroke="#1d1d2b" stroke-width="1.5"><line x1="159.7" y1="191" x2="296.2" y2="191"/><line x1="159.7" y1="185" x2="159.7" y2="197"/><line x1="296.2" y1="185" x2="296.2" y2="197"/></g><text x="304.2" y="196" class="deger">%13,3</text></svg>
+<p class="not">Çizgiler %95 güven aralığını gösterir.</p></section>
+<div class="iki">
+<section><h2>Ses payı</h2><p class="not">Tüm marka anılmaları içindeki pay.</p>
+<svg viewBox="0 0 460 214" class="grafik" role="img"><text x="120" y="25" text-anchor="end" class="et">Adidas</text><rect x="130" y="10" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="10" width="70.5" height="22" rx="5" fill="#9AA4B2"/><text x="208.5" y="26" class="deger">%27,1</text><text x="120" y="59" text-anchor="end" class="et">Skechers</text><rect x="130" y="44" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="44" width="70.5" height="22" rx="5" fill="#9AA4B2"/><text x="208.5" y="60" class="deger">%27,1</text><text x="120" y="93" text-anchor="end" class="et">Nike</text><rect x="130" y="78" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="78" width="52.9" height="22" rx="5" fill="#9AA4B2"/><text x="190.9" y="94" class="deger">%20,3</text><text x="120" y="127" text-anchor="end" class="et">Kinetix</text><rect x="130" y="112" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="112" width="26.4" height="22" rx="5" fill="#9AA4B2"/><text x="164.4" y="128" class="deger">%10,2</text><text x="120" y="161" text-anchor="end" class="et">Hummel</text><rect x="130" y="146" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="146" width="22.0" height="22" rx="5" fill="#9AA4B2"/><text x="160.0" y="162" class="deger">%8,5</text><text x="120" y="195" text-anchor="end" class="et">Lescon</text><rect x="130" y="180" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="180" width="17.6" height="22" rx="5" fill="#6C3BF5"/><text x="155.6" y="196" class="deger">%6,8</text></svg></section>
+<section><h2>İlk sırada anılma</h2><p class="not">Cevapta ilk sayılan marka olma oranı.</p>
+<svg viewBox="0 0 460 214" class="grafik" role="img"><text x="120" y="25" text-anchor="end" class="et">Skechers</text><rect x="130" y="10" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="10" width="121.3" height="22" rx="5" fill="#9AA4B2"/><text x="259.3" y="26" class="deger">%46,7</text><text x="120" y="59" text-anchor="end" class="et">Lescon</text><rect x="130" y="44" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="44" width="34.7" height="22" rx="5" fill="#6C3BF5"/><text x="172.7" y="60" class="deger">%13,3</text><text x="120" y="93" text-anchor="end" class="et">Kinetix</text><rect x="130" y="78" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="78" width="34.7" height="22" rx="5" fill="#9AA4B2"/><text x="172.7" y="94" class="deger">%13,3</text><text x="120" y="127" text-anchor="end" class="et">Nike</text><rect x="130" y="112" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="112" width="26.0" height="22" rx="5" fill="#9AA4B2"/><text x="164.0" y="128" class="deger">%10,0</text><text x="120" y="161" text-anchor="end" class="et">Adidas</text><rect x="130" y="146" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="146" width="26.0" height="22" rx="5" fill="#9AA4B2"/><text x="164.0" y="162" class="deger">%10,0</text><text x="120" y="195" text-anchor="end" class="et">Hummel</text><rect x="130" y="180" width="260" height="22" rx="5" fill="#EEF0F4"/><rect x="130" y="180" width="17.3" height="22" rx="5" fill="#9AA4B2"/><text x="155.3" y="196" class="deger">%6,7</text></svg></section>
+</div>
+<section><h2>Özet tablo</h2>
+<table><tr><th>Marka</th><th>Görünürlük</th><th>%95 güven aralığı</th><th>Ort. sıra</th>
+<th>İlk sırada</th><th>Ses payı</th><th>Geçiş</th>
+<th>Sitesi kaynak gösterildi</th></tr><tr class=''><td>Adidas</td><td>%53,3</td><td>%36,1–69,8</td><td>1,9</td><td>%10,0</td><td>%27,1</td><td>16</td><td>—</td></tr><tr class=''><td>Skechers</td><td>%53,3</td><td>%36,1–69,8</td><td>1,2</td><td>%46,7</td><td>%27,1</td><td>16</td><td>—</td></tr><tr class=''><td>Nike</td><td>%40,0</td><td>%24,6–57,7</td><td>2,2</td><td>%10,0</td><td>%20,3</td><td>12</td><td>—</td></tr><tr class=''><td>Kinetix</td><td>%20,0</td><td>%9,5–37,3</td><td>1,3</td><td>%13,3</td><td>%10,2</td><td>6</td><td>—</td></tr><tr class=''><td>Hummel</td><td>%16,7</td><td>%7,3–33,6</td><td>1,6</td><td>%6,7</td><td>%8,5</td><td>5</td><td>—</td></tr><tr class='ben'><td>Lescon</td><td>%13,3</td><td>%5,3–29,7</td><td>1,0</td><td>%13,3</td><td>%6,8</td><td>4</td><td>—</td></tr></table>
+<p class="not">Hiçbir markanın geçmediği cevap sayısı: 0</p></section>
+<section><h2>Soru bazında görünürlük</h2>
+<p class="not">Her hücre, o soruya verilen cevapların yüzde kaçında markanın geçtiğini gösterir.</p>
+<table><tr><th>Soru</th><th>Lescon</th><th>Kinetix</th><th>Nike</th><th>Adidas</th><th>Skechers</th><th>Hummel</th></tr><tr><td class='soru'>Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?</td><td class='isi' style='background: rgba(108,59,245,0.36); color: #1d1d2b' title='Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?: %33'>%33</td><td class='isi' style='background: rgba(108,59,245,0.36); color: #1d1d2b' title='Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?: %33'>%33</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?: %100'>%100</td><td class='isi yuksek' style='background: rgba(108,59,245,0.65); color: #fff' title='Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?: %67'>%67</td></tr><tr><td class='soru'>Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.65); color: #fff' title='Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?: %67'>%67</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?: %0'>%0</td></tr><tr><td class='soru'>2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.36); color: #1d1d2b' title='2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?: %33'>%33</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.65); color: #fff' title='2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?: %67'>%67</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.65); color: #fff' title='2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?: %67'>%67</td></tr><tr><td class='soru'>Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.36); color: #1d1d2b' title='Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?: %33'>%33</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?: %0'>%0</td></tr><tr><td class='soru'>Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.36); color: #1d1d2b' title='Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?: %33'>%33</td><td class='isi' style='background: rgba(108,59,245,0.36); color: #1d1d2b' title='Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?: %33'>%33</td></tr><tr><td class='soru'>Spor salonunda kullanmak için hangi marka ayakkabı alınır?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Spor salonunda kullanmak için hangi marka ayakkabı alınır?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Spor salonunda kullanmak için hangi marka ayakkabı alınır?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Spor salonunda kullanmak için hangi marka ayakkabı alınır?: %100'>%100</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Spor salonunda kullanmak için hangi marka ayakkabı alınır?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Spor salonunda kullanmak için hangi marka ayakkabı alınır?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Spor salonunda kullanmak için hangi marka ayakkabı alınır?: %0'>%0</td></tr><tr><td class='soru'>Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?: %100'>%100</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?: %100'>%100</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?: %0'>%0</td></tr><tr><td class='soru'>Hafif ve rahat spor ayakkabı markaları önerir misin?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Hafif ve rahat spor ayakkabı markaları önerir misin?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Hafif ve rahat spor ayakkabı markaları önerir misin?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Hafif ve rahat spor ayakkabı markaları önerir misin?: %100'>%100</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Hafif ve rahat spor ayakkabı markaları önerir misin?: %100'>%100</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Hafif ve rahat spor ayakkabı markaları önerir misin?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Hafif ve rahat spor ayakkabı markaları önerir misin?: %0'>%0</td></tr><tr><td class='soru'>Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?: %100'>%100</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?: %0'>%0</td></tr><tr><td class='soru'>Fiyat performans açısından en iyi spor ayakkabı markası hangisi?</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Fiyat performans açısından en iyi spor ayakkabı markası hangisi?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Fiyat performans açısından en iyi spor ayakkabı markası hangisi?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Fiyat performans açısından en iyi spor ayakkabı markası hangisi?: %0'>%0</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Fiyat performans açısından en iyi spor ayakkabı markası hangisi?: %0'>%0</td><td class='isi yuksek' style='background: rgba(108,59,245,0.93); color: #fff' title='Fiyat performans açısından en iyi spor ayakkabı markası hangisi?: %100'>%100</td><td class='isi' style='background: rgba(108,59,245,0.08); color: #1d1d2b' title='Fiyat performans açısından en iyi spor ayakkabı markası hangisi?: %0'>%0</td></tr></table></section>
+<div class="iki">
+<section><h2>En çok kaynak gösterilen siteler</h2>
+<table><tr><th>Alan adı</th><th>Cevap sayısı</th></tr><tr><td colspan=2>Arama kapalı olduğu için kaynak bilgisi yok.</td></tr></table></section>
+<section><h2>Maliyet ve kullanım</h2><table>
+<tr><td>Girdi / çıktı token</td><td>1.647 / 8.733</td></tr>
+<tr><td>Google arama sorgusu</td><td>0</td></tr>
+<tr><td>Ortalama cevap süresi</td><td>15,7 sn</td></tr>
+<tr><td>Token maliyeti (ücretli katman fiyatıyla)</td><td>0,0135 $</td></tr>
+<tr><td>Arama maliyeti (kota düşülmeden)</td><td>0,0000 $</td></tr>
+<tr><td><b>Sorgu başına maliyet</b></td><td><b>0,00045 $</b></td></tr>
+<tr><td>Aylık 5.000 ücretsiz arama düşülünce toplam</td>
+<td>0,0135 $</td></tr>
+</table><p class="not">Ücretsiz katmanda (arama kapalı) token ücreti alınmaz;
+tablo ücretli katman fiyatlarıyla hesaplanmıştır.</p></section>
+</div>
+<section><h2>Örnek cevaplar</h2>
+<p class='not'>Her sorunun ilk cevabı. Tamamı olcumler.db dosyasındadır.
+Marka adları vurgulanmıştır; <mark class="ben">Lescon</mark> ayrı renktedir.</p><details><summary>Türkiye&#x27;de uygun fiyatlı ve kaliteli spor ayakkabı markaları hangileri?</summary><pre>Türkiye&#x27;de hem fiyat-performans dengesi iyi olan hem de kalitesini kanıtlamış birkaç öneri:
+
+*   **Lumberjack:** Flo mağazalarında bulabileceğin, günlük kullanım için oldukça dayanıklı ve bütçe dostu bir seçenektir.
+*   **<mark class="ben" title="Lescon">Lescon</mark>:** Yerli bir marka olup spor performans modellerinde oldukça uygundur; indirim dönemlerinde çok iyi fiyatlara düşer.
+*   **<mark title="Kinetix">Kinetix</mark>:** Fiyat olarak en erişilebilir markalardan biridir, özellikle yürüyüş ve günlük kullanım için idealdir.
+*   **<mark title="Skechers">Skechers</mark>:** Biraz daha üst segment olsa da, &quot;konfor&quot; odaklıdır. Kampanya dönemlerinde (Hepsiburada, Trendyol veya kendi mağazaları) yakaladığında fiyat/kalite oranı çok yüksek bir yatırımdır.
+*   **Decathlon (Kipsta ve Kalenji):** Eğer &quot;marka logosu&quot; önemli değilse, Decathlon&#x27;un kendi markaları (Kipsta veya Kalenji) performans açısından en uygun fiyatlı profesyonel çözümleri sunar.
+
+**Tavsiye:** Fiyat takibi yapmak için **Akakçe** veya **Cimri** üzerinden model karşılaştırması yapmanı ve outlet mağazalarını kontrol etmeni öneririm.</pre></details><details><summary>Günlük yürüyüş için hangi spor ayakkabı markasını önerirsin?</summary><pre>Günlük yürüyüşleriniz için konfor ve dayanıklılık açısından şu markaları öneririm:
+
+*   **<mark title="Skechers">Skechers</mark>:** &quot;Go Walk&quot; serisi, hafızalı taban teknolojisi sayesinde günlük yürüyüşlerde en çok tercih edilen ve en rahat modellerden biridir.
+*   **New Balance:** Özellikle &quot;Fresh Foam&quot; serisi, ayağı çok iyi destekler ve uzun süreli kullanımlarda yorgunluğu minimuma indirir.
+*   **Asics:** Eğer yürüyüş stilinizde ayaklarınızda ağrı sorunu yaşıyorsanız, &quot;Gel-Contend&quot; veya &quot;Gel-Kayano&quot; modelleri üstün yastıklama sağlar.
+*   **<mark title="Adidas">Adidas</mark>:** &quot;Ultraboost&quot; modelleri, enerji geri dönüşümü sağlayan taban yapısıyla günlük yürüyüşler için oldukça popüler ve konforludur.
+
+**Küçük bir ipucu:** Ayakkabıyı denerken günün geç saatlerinde denemeye çalışın; çünkü gün sonunda ayaklar hafifçe şişer ve doğru numarayı bulmanızı kolaylaştırır.</pre></details><details><summary>2.000 TL altında iyi bir koşu ayakkabısı almak istiyorum, hangi markalara bakmalıyım?</summary><pre>2.000 TL altındaki bütçeyle, fiyat/performans odaklı şu modellere ve markalara göz atabilirsin:
+
+1.  **Decathlon (Kiprun veya Kalenji Serisi):** Özellikle **Kiprun** serisi, profesyonel koşu teknolojilerini uygun fiyatla sunar. Mağazalarında deneyerek alabileceğin en güvenilir seçeneklerdir.
+2.  **Lotto:** Uygun fiyatlı koşu ayakkabısı kategorisinde en istikrarlı markalardan biridir. Hafif ve günlük koşulara uygun birçok modelini bu bütçeyle bulabilirsin.
+3.  **<mark title="Hummel">Hummel</mark>:** Günlük kullanıma uygun, taban desteği makul seviyede olan birçok koşu/yürüyüş modelini indirim dönemlerinde 2.000 TL altına rahatlıkla bulabilirsin.
+4.  **U.S. Polo Assn. veya Slazenger:** Daha çok hobi amaçlı, hafif tempolu yürüyüş ve kısa süreli koşular için bu markaların sezon sonu indirimli ürünleri bütçeni aşmayacaktır.
+
+**Öneri:** İnternet üzerinden bakarken **Boyner, Flo veya Trendyol** gibi platformların &quot;İndirimli Ürünler&quot; sekmesini filtreleyerek **<mark title="Adidas">Adidas</mark> (Galaxy serisi)** veya **Puma**&#x27;nın giriş seviyesi modellerini de bazen bu fiyat bandına yakalayabilirsin.
+
+**Küçük bir ipucu:** Koşu ayakkabısı alırken mutlaka günlük ayakkabı numaranızdan yarım numara veya bir numara büyük almanızı öneririm, çünkü koşu sırasında ayaklar şişer.</pre></details><details><summary>Yerli spor ayakkabı markaları hangileri, hangisi daha iyi?</summary><pre>Türkiye’de son yıllarda hem tasarım hem de malzeme kalitesi açısından öne çıkan yerli spor ayakkabı markaları şunlardır:
+
+1.  **<mark class="ben" title="Lescon">Lescon</mark>:** Türkiye’nin en köklü yerli spor markalarından biridir. Özellikle fiyat-performans odaklı günlük yürüyüş ve hafif antrenman ayakkabıları konusunda çok seçenek sunar.
+2.  **Lotto Türkiye:** Aslen İtalyan kökenli olsa da Türkiye&#x27;de üretim hakları ve operasyonu oldukça güçlüdür. Yerli üretim gücüyle kaliteli ve uzun ömürlü spor ayakkabılar sunar.
+3.  **Hammer Jack:** Daha çok günlük kullanım, bot ve outdoor tarzı ayakkabılarda çok popülerdir. Dayanıklılık arayanlar için iyi bir yerli alternatiftir.
+4.  **Jump:** Bütçe dostu seçenekler arayanlar için geniş bir model yelpazesine sahiptir. Özellikle çocuk ve genç grubu için oldukça tercih edilir.
+
+**Hangisi daha iyi?**
+*   **Spor/Koşu performansı için:** **<mark class="ben" title="Lescon">Lescon</mark>** teknolojileri bu alanda en deneyimli olanıdır.
+*   **Günlük şıklık ve sağlamlık için:** **Hammer Jack**&#x27;in deri modelleri veya güncel spor tasarımları oldukça başarılıdır.
+*   **Bütçe odaklıysan:** **Jump**, uygun fiyatlı günlük kullanım için en erişilebilir olanıdır.
+
+**Öneri:** Eğer profesyonel bir spor branşıyla uğraşmıyorsan, günlük kullanım için **<mark class="ben" title="Lescon">Lescon</mark>** veya **Hammer Jack** modellerini mutlaka incelemelisin. Her iki marka da Türkiye genelinde geniş bir mağaza ağına sahip olduğu için deneme şansın da oldukça yüksektir.</pre></details><details><summary>Öğrenci için dayanıklı ve ucuz spor ayakkabı önerir misin?</summary><pre>Öğrenci bütçesiyle hem uzun ömürlü hem de uygun fiyatlı seçenekler arıyorsan şu markalara ve modellere göz atabilirsin:
+
+1.  **Lotto (Flo üzerinden):** Fiyat/performans açısından en iyisidir. Özellikle &quot;Lotto spor ayakkabı&quot; modelleri dayanıklıdır ve indirim dönemlerinde çok uyguna bulunabilir.
+2.  **<mark title="Kinetix">Kinetix</mark>:** Türkiye’deki en ulaşılabilir markadır. Günlük kullanım için oldukça sağlamdır ve geniş model yelpazesi sayesinde her tarzda öğrenciye hitap eder.
+3.  **Decathlon (Newfeel veya Kiprun serisi):** Eğer çok fazla yürüyorsan, Decathlon’un kendi markaları fiyatına göre rakiplerinden çok daha uzun ömürlüdür.
+4.  **<mark title="Hummel">Hummel</mark>:** Sezon sonu indirimlerini takip edersen, kampüs hayatına uygun şık ve dayanıklı modellerini oldukça makul fiyatlara yakalayabilirsin.
+
+**Tavsiye:** Online alışveriş sitelerinde (Hepsiburada, Trendyol vb.) &quot;satıcı puanı yüksek&quot; olan mağazaları filtreleyip sezon sonu indirimlerini takip etmen, bütçeni korumanı sağlayacaktır.</pre></details><details><summary>Spor salonunda kullanmak için hangi marka ayakkabı alınır?</summary><pre>Spor salonundaki aktivite türüne göre şu markalar en iyi tercihlerdir:
+
+*   **Ağırlık antrenmanı (Deadlift, Squat vb.) için:** Tabanı düz ve sert olduğu için **<mark title="Nike">Nike</mark> (Metcon serisi)** veya **Reebok (Nano serisi)** en iyi seçeneklerdir. Dengeyi maksimum seviyede tutarlar.
+*   **Kardiyo ve grup dersleri (HIIT, Koşu) için:** Yastıklama teknolojisi yüksek olan **<mark title="Adidas">Adidas</mark> (Ultraboost serisi)** veya **<mark title="Nike">Nike</mark> (Free Metcon serisi)** tercih edebilirsin.
+*   **Genel kullanım ve fiyat/performans için:** Hem antrenman yapıp hem de günlük hayatta rahatça giyebileceğin modeller için **Under Armour**&#x27;un antrenman ayakkabılarına göz atabilirsin.
+
+**Öneri:** Eğer sadece ağırlık çalışacaksan tabanı &quot;çukur&quot; olmayan, yere tam basan modelleri seçmen sakatlanma riskini azaltır.</pre></details><details><summary>Çocuğum için spor ayakkabı alacağım, hangi markalar güvenilir?</summary><pre>Çocuğunuzun gelişimi ve ayak sağlığı için tabanı esnek, nefes alabilen ve hafif modeller tercih etmelisiniz. Türkiye&#x27;de güvenle tercih edebileceğiniz markalar şunlardır:
+
+*   **Geox:** &quot;Nefes alan ayakkabı&quot; teknolojisiyle terlemeyi minimize eder, çocukların ayak sağlığı için en sık önerilen markalardan biridir.
+*   **<mark title="Skechers">Skechers</mark>:** Çok hafif ve esnek yapısıyla çocuklar için en konforlu seçeneklerdendir. Özellikle &quot;Light&quot; serileri çocuklar tarafından çok sevilir.
+*   **New Balance:** Ortopedik desteği güçlüdür ve geniş numara seçenekleri sayesinde her ayak tipine uygun modelleri kolayca bulunur.
+*   **<mark title="Nike">Nike</mark> (Star Runner veya Revolution serileri):** Günlük kullanım için oldukça dayanıklı ve ergonomiktir.
+*   **<mark title="Adidas">Adidas</mark> (Superstar veya spor serileri):** Özellikle &quot;Flex&quot; tabanlı modelleri, çocuğunuzun adım atışını desteklemek için idealdir.
+
+**Küçük bir tavsiye:** Ayakkabıyı mutlaka akşam saatlerinde deneyin (ayaklar gün içinde şişer) ve parmak uçlarıyla ayakkabının burnu arasında yarım santim kadar bir boşluk kaldığından emin olun.</pre></details><details><summary>Hafif ve rahat spor ayakkabı markaları önerir misin?</summary><pre>Türkiye&#x27;de hafifliği ve konforuyla öne çıkan, günlük kullanım ve yürüyüş için en iyi seçenekler şunlardır:
+
+1.  **<mark title="Skechers">Skechers</mark>:** &quot;Memory Foam&quot; taban teknolojisiyle gün boyu rahatlık arayanlar için en popüler tercihtir. Özellikle *Go Walk* serisi çok hafiftir.
+2.  **New Balance:** *Fresh Foam* teknolojisine sahip modelleri hem çok rahattır hem de modern tasarımlarıyla günlük kombinlere kolay uyum sağlar.
+3.  **<mark title="Adidas">Adidas</mark>:** *Ultraboost* serisi, hafiflik ve yastıklama konusunda piyasadaki en iyi performans ayakkabılarından biridir.
+4.  **<mark title="Nike">Nike</mark>:** *Air Zoom* ve *Revolution* serileri, hem hafif yapısıyla hem de ayağı saran esnek dokusuyla yürüyüşler için idealdir.
+5.  **Puma:** *Softride* veya *Nitro* tabanlı modelleri, oldukça hafif ve günlük tempoya uygun fiyat/performans seçenekleri sunar.
+
+**Öneri:** Eğer çok uzun süre ayakta kalıyorsanız, mutlaka taban destekli olan <mark title="Skechers">Skechers</mark> veya New Balance modellerine öncelik vermenizi öneririm. Mağazada denediğinizde ayakkabının ağırlığından ziyade topuk desteğine dikkat etmeniz konforunuzu artıracaktır.</pre></details><details><summary>Kışın giyilebilecek su geçirmez spor ayakkabı markaları hangileri?</summary><pre>Türkiye&#x27;de kış şartlarına uygun, su geçirmeyen ve dayanıklı spor ayakkabı arayışın için şu markaları öneririm:
+
+1. **Columbia:** &quot;OutDry&quot; veya &quot;Omni-Tech&quot; teknolojili modelleri kış koşulları için sektör standartıdır, oldukça başarılıdır.
+2. **<mark title="Adidas">Adidas</mark> (Terrex serisi):** Gore-Tex membranlı modelleri şehir içi kullanım ve hafif doğa yürüyüşleri için hem çok şık hem de tam performanslıdır.
+3. **<mark title="Nike">Nike</mark> (ACG veya Shield serisi):** &quot;Shield&quot; ibareli modelleri su itici özelliğe sahiptir ve kışın ıslak zeminlerde konfor sağlar.
+4. **Merrell:** Eğer daha zorlu kış şartlarında (kar, çamur) tam koruma istiyorsan, Moab veya Thermo serileri en iyi tercihtir.
+5. **Salomon:** Özellikle &quot;Gore-Tex&quot; özellikli modelleri, kaygan zemin tutuşu ve su geçirmezlik konusunda en güvenilir seçeneklerden biridir.
+
+**Tavsiyem:** Satın alırken ürünün açıklamasında mutlaka **&quot;Gore-Tex&quot;** veya markanın kendi tescilli su geçirmezlik teknolojisi (örneğin Columbia&#x27;da OutDry) ibaresinin geçtiğinden emin ol.</pre></details><details><summary>Fiyat performans açısından en iyi spor ayakkabı markası hangisi?</summary><pre>Türkiye pazarında fiyat/performans açısından öne çıkan önerilerim şunlardır:
+
+*   **Puma:** Özellikle *SoftFoam* tabanlı modelleri hem çok rahat hem de indirim dönemlerinde (Flo, Boyner, Hepsiburada gibi sitelerde) en uygun fiyatlı kaliteli seçenekler arasında yer alır.
+*   **<mark title="Skechers">Skechers</mark>:** Günlük kullanım ve yürüyüş için rakipsiz bir konfor sunar. &quot;Arch Fit&quot; veya &quot;Go Walk&quot; serileri fiyatını uzun vadede amorti eden en iyi tercihlerdir.
+*   **New Balance:** 373 veya 500 serisi gibi giriş modelleri, hem dayanıklılık hem de stil açısından fiyatının hakkını fazlasıyla verir.
+*   **Decathlon (Kiprun/Kalenji):** Eğer marka takıntın yoksa ve saf performans (koşu/spor) arıyorsan, Decathlon&#x27;un kendi markaları bu bütçede alabileceğin en yüksek teknik özelliklere sahiptir.
+
+**Tavsiyem:** İndirim dönemlerini takip ederek veya Outlet mağazalarına (Viaport, Optimum gibi) göz atarak bu markaların bir önceki sezon ürünlerini çok daha uygun fiyatlara yakalayabilirsin.</pre></details></section>
+<section><h2>Yöntem ve sınırlılıklar</h2><ul class="not">
+<li>Her soru 3 kez sorulmuştur;
+yapay zekâ cevapları her seferinde değişebildiği için sonuçlar oran olarak verilir.</li>
+<li>Marka eşleştirme Türkçe karakterleri sadeleştirerek yapılır (NIKE = Nike = nıke).
+Ek almış biçimler ("Nike'ın") eşleşir; kesme işaretsiz ekler ("Nikeler") eşleşmez.</li>
+<li>Ortalama sıra, markanın cevapta kaçıncı anılan marka olduğudur (1 = ilk).</li>
+<li>Güven aralıkları %95 Wilson skor aralığıdır. Aralıklar, aynı sorunun tekrarlarının bağımsız olduğu
+varsayımıyla hesaplanmıştır; tekrarlar birbirine benzediği için gerçek belirsizlik daha geniş olabilir.</li>
+<li>Model bilgisi modunda cevaplar modelin eğitim verisine, aramalı modda güncel Google sonuçlarına dayanır.</li>
+</ul></section>
+</main><footer>GEO Pusula 0.1.0 ile üretildi · Ölçüm no 1</footer></body></html>

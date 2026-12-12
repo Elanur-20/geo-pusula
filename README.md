@@ -27,6 +27,8 @@ many questions asked repeatedly**, with an honest margin of error. GEO Pusula au
 A real measurement, not demo data: **10 December 2026, model `gemini-3.1-flash-lite`, model-knowledge mode
 (search off), 10 questions × 3 repeats = 30 answers.** Brand: Lescon; competitors: Kinetix, Nike, Adidas, Skechers, Hummel.
 
+**[Live example report →](https://elanur-20.github.io/geo-pusula/)** (the full HTML report, including the raw answers)
+
 ![Summary of the real measurement](docs/gercek-olcum-ozet.png)
 <sub>Summary cards and visibility chart. Lines show 95% confidence intervals.</sub>
 
@@ -180,6 +182,8 @@ Tests never call a real API.
 **GEO Pusula, bir markanın yapay zekâ asistanlarının cevaplarında ne kadar sık, hangi sırada ve hangi rakiplerle
 birlikte anıldığını ölçer.** Tüketicinin soracağı kategori sorularını yapay zekâya tekrar tekrar sorar ve sonucu
 güven aralıklarıyla birlikte tek dosyalık bir HTML rapora dönüştürür.
+
+[Canlı örnek rapor →](https://elanur-20.github.io/geo-pusula/)
 
 Yukarıdaki örnek gerçek bir ölçümdür (10 Aralık 2026, gemini-3.1-flash-lite, arama kapalı, 30 cevap). Lescon
 cevapların %13,3'ünde (%95 güven aralığı %5,3–29,7) anılıyor. Bu oran altı marka arasında en düşüğü. Lescon yalnızca
